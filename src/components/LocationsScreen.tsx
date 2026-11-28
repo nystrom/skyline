@@ -214,7 +214,18 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
               <p className="text-xs text-[color:var(--sky-dim)]">No matches found.</p>
             </div>
           ) : (
-            searchResults.map((loc, idx) => {
+            [...searchResults]
+              .map((loc, index) => ({ loc, index }))
+              .sort((a, b) => {
+                const q = searchInput.trim().toLowerCase();
+                const rank = (name: string, index: number) => {
+                  const n = name.toLowerCase();
+                  const bucket = n === q ? 0 : n.startsWith(q) ? 1 : 2;
+                  return bucket * 100 + index;
+                };
+                return rank(a.loc.name, a.index) - rank(b.loc.name, b.index);
+              })
+              .map(({ loc }, idx) => {
               const saved = geocodedToSaved(loc);
               const isCurrent = settings.activeLocation?.id === saved.id;
               return (
@@ -230,8 +241,8 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
                   <div className="flex items-center gap-2 min-w-0">
                     <MapPin size={13} className="text-[color:var(--sky-dim)] shrink-0" />
                     <div className="text-left min-w-0">
-                      <span className="text-xs font-bold text-[color:var(--sky-fg)] block truncate">{loc.name}</span>
-                      <span className="text-[10px] text-[color:var(--sky-dim)] block truncate">
+                      <span className="text-base font-semibold text-[color:var(--sky-fg)] block truncate">{loc.name}</span>
+                      <span className="text-[13px] text-[color:var(--sky-muted)] block truncate">
                         {loc.state ? `${loc.state}, ` : ''}
                         {loc.country}
                       </span>
