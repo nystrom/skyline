@@ -55,8 +55,8 @@
 
     --sky-bg: #070a13;
     --sky-bg-2: #0a1022;
-    --sky-surface: rgba(12, 18, 35, 0.84);
-    --sky-surface-2: rgba(10, 14, 26, 0.78);
+    --sky-surface: #12182a;
+    --sky-surface-2: #0e1526;
     --sky-card: rgba(255, 255, 255, 0.06);
     --sky-card-2: rgba(255, 255, 255, 0.09);
     --sky-border: rgba(255, 255, 255, 0.10);
@@ -107,12 +107,12 @@
   }
 
   .sky-phone {
-    background: var(--sky-surface);
+    background: var(--v4-sky, var(--sky-surface));
     box-shadow: var(--sky-shadow-lg);
   }
 
   html[data-theme="dark"] .sky-phone {
-    background: linear-gradient(180deg, rgba(10, 14, 26, 0.96), rgba(7, 10, 19, 0.96));
+    background: var(--v4-sky, linear-gradient(180deg, rgba(10, 14, 26, 0.96), rgba(7, 10, 19, 0.96)));
     border: 1px solid rgba(255, 255, 255, 0.08);
   }
 
@@ -158,17 +158,49 @@
   -webkit-overflow-scrolling: touch;
 }
 
-/* On mobile, force the phone shell to fill the viewport so the timeline (not the page) scrolls. */
-@media (max-width: 768px) {
+#weather-header-overlay {
+  background: var(--v4-sky-top, transparent);
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* Phone and short landscape: the document scrolls so Chrome can hide its bar,
+   and the forecast fills the screen instead of sitting in a centered frame. */
+@media (max-width: 767px), (max-height: 520px) {
+  html,
+  body,
+  #root {
+    height: auto;
+    min-height: 100%;
+    background: var(--v4-sky, var(--sky-bg));
+  }
+
   #app-root-container {
-    height: 100dvh;
-    min-height: 0;
-    overflow: hidden;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    align-items: stretch;
+    padding: 0;
+    background: var(--v4-sky, var(--sky-bg));
   }
 
   #phone-skin-container {
-    height: 100dvh;
-    min-height: 0;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    min-height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+    border: none;
+    background: var(--v4-sky, var(--sky-bg));
+  }
+
+  #phone-skin-container > .overflow-hidden,
+  #weather-timeline-container {
+    overflow: visible;
   }
 }
 

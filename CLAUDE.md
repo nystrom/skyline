@@ -23,15 +23,17 @@ This is a React 19 + TypeScript + Vite app styled with Tailwind CSS v4. It rende
 
 ### Data flow
 
-1. **`App.tsx`** — root state owner. Holds `UserSettings`, active location, and fetched `WeatherData`. Calls `fetchWeatherForLocation` from the orchestrator; passes slices down to child components.
+1. **`src/data/weatherDataLayer.ts`** — framework-independent state owner and the seam between data and UI. It owns settings/location persistence, geocoding, forecast loading, stale-data fallback, and refresh scheduling. Its `WeatherDataLayer` interface supports any number of subscribers and does not import React.
 
-2. **`src/services/weather/weatherOrchestrator.ts`** — coordinates everything: resolves the provider chain, manages an in-memory cache keyed by `(lat, lon, provider)`, deduplicates in-flight requests, and returns a `WeatherFetchResult`.
+2. **`src/ui/useWeatherData.ts` / `App.tsx`** — the React adapter subscribes to a `WeatherDataLayer`; `App` and its child components only render snapshots and invoke interface actions. `main.tsx` creates one shared data-layer instance, which can also be supplied to additional UI roots.
 
-3. **Provider adapters** (`src/services/weather/providers/`) — each implements `WeatherProviderAdapter` with `fetchRaw` + `fetch`. Registered in `providerRegistry.ts`. Current providers: `openweather`, `meteoswiss`, `nws`, `arpae` (Open-Meteo global). Warnings are fetched separately via `warningsService.ts` (NWS, OpenWeather, MeteoAlarm).
+3. **`src/services/weather/weatherOrchestrator.ts`** — coordinates everything: resolves the provider chain, manages an in-memory cache keyed by `(lat, lon, provider)`, deduplicates in-flight requests, and returns a `WeatherFetchResult`.
 
-4. **`forecastNormalize.ts`** — converts raw provider data into the canonical `WeatherData` shape. `buildForecast` is the main entry point; `mergeRawHourlyLayers` and `mergeDailyLayers` handle multi-provider blending.
+4. **Provider adapters** (`src/services/weather/providers/`) — each implements `WeatherProviderAdapter` with `fetchRaw` + `fetch`. Registered in `providerRegistry.ts`. Current providers: `openweather`, `meteoswiss`, `nws`, `arpae` (Open-Meteo global). Warnings are fetched separately via `warningsService.ts` (NWS, OpenWeather, MeteoAlarm).
 
-5. **`assembleTimeline.ts`** — turns normalized `DailyForecast` data into the ordered `WeatherTimelineEvent[]` array rendered by `WeatherTimeline`.
+5. **`forecastNormalize.ts`** — converts raw provider data into the canonical `WeatherData` shape. `buildForecast` is the main entry point; `mergeRawHourlyLayers` and `mergeDailyLayers` handle multi-provider blending.
+
+6. **`assembleTimeline.ts`** — turns normalized `DailyForecast` data into the ordered `WeatherTimelineEvent[]` array rendered by `WeatherTimeline`.
 
 ### Key types (`src/types.ts`)
 

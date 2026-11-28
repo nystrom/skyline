@@ -36,6 +36,7 @@ export interface WxHour {
 export interface WxDayForecast {
   day: string;
   dateNum: number;
+  dateLabel: string;
   cond: WxIconType;
   prob: number;
   hiC: number;
@@ -64,6 +65,12 @@ export interface WxSevere {
   color: string;
 }
 
+export interface WxMarker {
+  kind: 'sunrise' | 'sunset' | 'moonrise' | 'moonset';
+  label: string;
+  at: number;
+}
+
 export interface WxScenario {
   key: string;
   place: string;
@@ -81,6 +88,11 @@ export interface WxScenario {
   humidity: number;
   sunrise: string;
   sunset: string;
+  /** Minutes after midnight in the location timezone. */
+  nowMin: number;
+  sunriseMin: number;
+  sunsetMin: number;
+  markers: WxMarker[];
   sky: WxSky;
   precip: WxPrecip;
   severe: WxSevere | null;

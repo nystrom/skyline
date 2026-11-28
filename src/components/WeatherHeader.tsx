@@ -20,6 +20,7 @@ import { WindDirectionArrow } from './WindDirectionArrow';
 import { formatLocationLabel } from '../utils/savedLocation';
 import { conditionCardStyle } from '../utils/conditionPalette';
 import { LocationsScreen } from './LocationsScreen';
+import type { WeatherDataLayer } from '../data/weatherDataLayer';
 
 interface WeatherHeaderProps {
   weatherData: WeatherData;
@@ -37,6 +38,7 @@ interface WeatherHeaderProps {
   activeDesign?: DesignVariant | 'classic';
   onDesignChange?: (v: DesignVariant | 'classic') => void;
   overlayMode?: boolean;
+  dataLayer: WeatherDataLayer;
 }
 
 export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
@@ -55,6 +57,7 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
   activeDesign = 'classic',
   onDesignChange,
   overlayMode = false,
+  dataLayer,
 }) => {
   const tz = {
     timeZone: weatherData.timeZone,
@@ -214,32 +217,32 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
         <button
           onClick={handleToggleLocations}
           className={overlayMode
-            ? 'flex items-center gap-[5px] text-[16px] font-medium text-white/[0.96] hover:text-white transition-colors cursor-pointer drop-shadow leading-none tracking-[-0.3px]'
+            ? 'flex items-center gap-[5px] text-[16px] font-medium text-[color:var(--v4-header-fg,rgba(255,255,255,0.96))] hover:opacity-80 transition-colors cursor-pointer leading-none tracking-[-0.3px]'
             : 'flex items-center gap-1 sky-mono text-[13px] font-bold tracking-wider uppercase text-[color:var(--sky-dim)] hover:text-[color:var(--sky-muted)] transition-colors cursor-pointer'}
           aria-label="Change location"
         >
           {overlayMode && (
-            <svg width="10" height="13" viewBox="0 0 10 13" fill="rgba(255,255,255,0.58)" style={{ flexShrink: 0 }}>
+            <svg width="10" height="13" viewBox="0 0 10 13" fill="currentColor" style={{ flexShrink: 0, opacity: 0.7 }}>
               <path d="M5 0C2.24 0 0 2.24 0 5c0 3.75 5 8 5 8s5-4.25 5-8c0-2.76-2.24-5-5-5zm0 6.8A1.8 1.8 0 115 3.2 1.8 1.8 0 015 6.8z" />
             </svg>
           )}
           <span>{headerLocationLabel}</span>
           {overlayMode
-            ? <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', marginTop: 1 }}>▼</span>
+            ? <span style={{ fontSize: 10, opacity: 0.55, marginTop: 1 }}>▼</span>
             : <ChevronDown size={14} className="opacity-70 mt-[-1px] shrink-0" />}
         </button>
         <div className="flex items-center gap-2">
           {isLoading && (
-            <RefreshCw size={13} className={overlayMode ? 'text-white/60 animate-spin' : 'text-[color:var(--sky-dim)] animate-spin'} />
+            <RefreshCw size={13} className={overlayMode ? 'opacity-60 animate-spin' : 'text-[color:var(--sky-dim)] animate-spin'} />
           )}
           <button
             onClick={handleToggleSettings}
             aria-expanded={showSettings}
             aria-label="Settings"
             className={overlayMode
-              ? 'flex items-center justify-center rounded-full text-white/75 hover:text-white hover:bg-white/20 transition-colors cursor-pointer drop-shadow'
+              ? 'flex items-center justify-center rounded-full text-[color:var(--v4-header-fg,white)] hover:bg-black/10 transition-colors cursor-pointer'
               : 'p-1.5 rounded-lg text-[color:var(--sky-dim)] hover:text-[color:var(--sky-muted)] hover:bg-[color:var(--sky-card)] transition-colors cursor-pointer'}
-            style={overlayMode ? { width: 34, height: 34, background: 'rgba(255,255,255,0.12)' } : undefined}
+            style={overlayMode ? { width: 44, height: 44, background: 'color-mix(in srgb, var(--v4-header-fg, white) 14%, transparent)' } : undefined}
           >
             <Settings size={15} />
           </button>
@@ -261,7 +264,8 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
             onDragEnd={(_, info) => {
               if (Math.abs(info.velocity.y) > 400 || Math.abs(info.offset.y) > 60) handleCancelSettings();
             }}
-            className="overflow-hidden mx-4 mt-2 rounded-2xl bg-[color:var(--sky-surface)] text-[color:var(--sky-fg)] border border-[color:var(--sky-border)]"
+            className="overflow-hidden mx-4 mt-2 rounded-2xl text-[color:var(--sky-fg)] border border-[color:var(--sky-border)]"
+            style={{ background: 'var(--sky-bg)' }}
           >
             <div className="p-4 space-y-3">
               {/* Header Bar */}
@@ -272,21 +276,23 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
                     onClick={handleCancelSettings}
-                    className="p-1 bg-[color:var(--sky-card)] hover:bg-[color:var(--sky-card-2)] border border-[color:var(--sky-border)] text-[color:var(--sky-muted)] hover:text-[color:var(--sky-fg)] rounded-lg transition cursor-pointer"
+                    className="h-11 w-11 flex items-center justify-center bg-[color:var(--sky-card)] hover:bg-[color:var(--sky-card-2)] border border-[color:var(--sky-border)] text-[color:var(--sky-muted)] hover:text-[color:var(--sky-fg)] rounded-xl transition cursor-pointer"
                     title="Cancel changes (ESC)"
                     aria-label="Cancel settings changes"
                   >
-                    <X size={13} />
+                    <X size={18} />
                   </button>
                   <button
                     type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
                     onClick={handleSaveSettings}
-                    className="p-1 bg-sky-500 hover:bg-sky-400 text-white border border-transparent rounded-lg transition cursor-pointer"
+                    className="h-11 w-11 flex items-center justify-center bg-sky-500 hover:bg-sky-400 text-white border border-transparent rounded-xl transition cursor-pointer"
                     title="Save changes (Enter)"
                     aria-label="Save settings changes"
                   >
-                    <Check size={13} />
+                    <Check size={18} />
                   </button>
                 </div>
               </div>
@@ -328,6 +334,30 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
                     }`}
                   >
                     °F
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-[color:var(--sky-muted)] font-medium">Clock</span>
+                <div className="flex gap-1 bg-[color:var(--sky-card)] p-0.5 rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => setDraftSettings(prev => ({ ...prev, clockFormat: '24h' }))}
+                    className={`px-3 py-1 rounded text-xs font-bold transition ${
+                      draftSettings.clockFormat === '24h' ? 'bg-[color:var(--sky-fg)] text-[color:var(--sky-bg)]' : 'text-[color:var(--sky-dim)] hover:text-[color:var(--sky-fg)]'
+                    }`}
+                  >
+                    24h
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDraftSettings(prev => ({ ...prev, clockFormat: '12h' }))}
+                    className={`px-3 py-1 rounded text-xs font-bold transition ${
+                      draftSettings.clockFormat === '12h' ? 'bg-[color:var(--sky-fg)] text-[color:var(--sky-bg)]' : 'text-[color:var(--sky-dim)] hover:text-[color:var(--sky-fg)]'
+                    }`}
+                  >
+                    12h
                   </button>
                 </div>
               </div>
@@ -460,8 +490,7 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
       <AnimatePresence>
         {showLocations && (
           <LocationsScreen
-            settings={settings}
-            updateSettings={updateSettings}
+            dataLayer={dataLayer}
             onClose={() => setShowLocations(false)}
           />
         )}

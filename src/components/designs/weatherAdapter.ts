@@ -1,6 +1,7 @@
 import { WeatherData, WeatherTimelineEvent, DailyForecast } from '../../types';
 import { WeatherKind } from '../../services/weather/weatherKind';
-import type { WxScenario, WxSky, WxHour, WxDayForecast, WxIconType, WxPrecip, WxSevere } from './wxTypes';
+import { formatTimeAtLocation } from '../../utils/unitConverter';
+import type { WxScenario, WxSky, WxHour, WxDayForecast, WxIconType, WxMarker, WxPrecip, WxSevere } from './wxTypes';
 import { intensityLabel } from './wxUtils';
 
 function degreesToCompass(deg: number): string {
@@ -21,18 +22,38 @@ function formatHourLabel(date: Date, clockFormat: '12h' | '24h', timeZone?: stri
   }
 }
 
-function formatTimeShort(date: Date | undefined, timeZone?: string): string {
-  if (!date) return '';
+function formatTimeShort(date: Date | undefined, clockFormat: '12h' | '24h', timeZone?: string): string {
+  if (!date || Number.isNaN(date.getTime())) return '';
+  return formatTimeAtLocation(date, clockFormat, { timeZone });
+}
+
+function zonedMinutes(date: Date, timeZone?: string): number {
   try {
-    return date.toLocaleTimeString('en-US', {
-      hour: 'numeric',
+    const parts = new Intl.DateTimeFormat('en-US', {
+      hour: '2-digit',
       minute: '2-digit',
-      hour12: true,
+      hourCycle: 'h23',
       timeZone,
-    });
+    }).formatToParts(date);
+    const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
+    const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
+    return (hour % 24) * 60 + minute;
   } catch {
-    return '';
+    return date.getHours() * 60 + date.getMinutes();
   }
+}
+
+const ASTRO = new Set<WxMarker['kind']>(['sunrise', 'sunset', 'moonrise', 'moonset']);
+
+function astroMarkers(events: WeatherTimelineEvent[], clockFormat: '12h' | '24h', timeZone?: string): WxMarker[] {
+  return events.flatMap((event) => {
+    if (!ASTRO.has(event.type as WxMarker['kind'])) return [];
+    return [{
+      kind: event.type as WxMarker['kind'],
+      label: formatTimeShort(event.time, clockFormat, timeZone),
+      at: event.time.getTime(),
+    }];
+  });
 }
 
 function kindToIcon(kind: WeatherKind | undefined, isNight: boolean): WxIconType {
@@ -242,6 +263,7 @@ function dailyFromForecasts(daily: DailyForecast[]): WxDayForecast[] {
   return daily.map((d) => ({
     day: d.dayName.slice(0, 3),
     dateNum: d.date.getDate(),
+    dateLabel: d.shortDate,
     cond: kindToIcon(d.kind, false),
     prob: d.precipProb,
     hiC: d.tempMax,
@@ -275,7 +297,7 @@ export function adaptWeatherData(
   const precip = buildPrecip(precipEvents, hourly.slice(0, 12), clockFormat, timeZone);
 
   const dateLabel = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone });
-  const nowLabel = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone });
+  const nowLabel = formatTimeShort(now, clockFormat, timeZone);
 
   const kind = data.current.kind;
   const sky = kindToSky(kind, isNight);
@@ -297,8 +319,12 @@ export function adaptWeatherData(
     windDeg: data.current.windDeg ?? 0,
     windDir: degreesToCompass(data.current.windDeg ?? 0),
     humidity: data.current.humidity,
-    sunrise: formatTimeShort(data.current.sunriseTime, timeZone),
-    sunset: formatTimeShort(data.current.sunsetTime, timeZone),
+    sunrise: formatTimeShort(data.current.sunriseTime, clockFormat, timeZone),
+    sunset: formatTimeShort(data.current.sunsetTime, clockFormat, timeZone),
+    nowMin: zonedMinutes(now, timeZone),
+    sunriseMin: zonedMinutes(data.current.sunriseTime, timeZone),
+    sunsetMin: zonedMinutes(data.current.sunsetTime, timeZone),
+    markers: astroMarkers(multiDayEvents, clockFormat, timeZone),
     sky,
     precip,
     severe,

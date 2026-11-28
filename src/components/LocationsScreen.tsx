@@ -6,49 +6,23 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { MapPin, Search, X, Trash2, RefreshCw, Crosshair } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { UserSettings, SavedLocation } from '../types';
-import { searchLocations, reverseGeocode, geocodeLocation } from '../utils/weatherFetcher';
+import type { SavedLocation } from '../types';
 import type { GeocodedLocation } from '../services/geocoding/types';
-import {
-  geocodedToSaved,
-  formatLocationLabel,
-  SAVED_LOCATIONS_V2_KEY,
-} from '../utils/savedLocation';
-
-const DEFAULT_SAVED: SavedLocation[] = [];
-
-function loadSavedLocations(): SavedLocation[] {
-  try {
-    const v2 = localStorage.getItem(SAVED_LOCATIONS_V2_KEY);
-    if (v2) {
-      const parsed = JSON.parse(v2) as SavedLocation[];
-      if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].lat != null) {
-        return parsed;
-      }
-    }
-  } catch (e) {
-    console.error('Failed to parse saved locations v2', e);
-  }
-  return DEFAULT_SAVED;
-}
-
-function persistSaved(locations: SavedLocation[]) {
-  localStorage.setItem(SAVED_LOCATIONS_V2_KEY, JSON.stringify(locations));
-}
+import { geocodedToSaved, formatLocationLabel } from '../utils/savedLocation';
+import type { WeatherDataLayer } from '../data/weatherDataLayer';
+import { useWeatherData } from '../ui/useWeatherData';
 
 interface LocationsScreenProps {
-  settings: UserSettings;
-  updateSettings: (newSettings: Partial<UserSettings>) => void;
+  dataLayer: WeatherDataLayer;
   onClose: () => void;
 }
 
 export const LocationsScreen: React.FC<LocationsScreenProps> = ({
-  settings,
-  updateSettings,
+  dataLayer,
   onClose,
 }) => {
+  const { settings, savedLocations } = useWeatherData(dataLayer);
   const [searchInput, setSearchInput] = useState('');
-  const [savedLocations, setSavedLocations] = useState<SavedLocation[]>(loadSavedLocations);
   const [searchResults, setSearchResults] = useState<GeocodedLocation[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -83,7 +57,7 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
       setIsSearching(true);
       setSearchError(null);
 
-      const result = await searchLocations(cleanSearch, settings.apiKey, controller.signal);
+      const result = await dataLayer.searchLocations(cleanSearch, controller.signal);
       if (controller.signal.aborted) return;
 
       if (result.ok) {
@@ -100,20 +74,13 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
       clearTimeout(delayDebounceFn);
       searchAbortRef.current?.abort();
     };
-  }, [searchInput, settings.apiKey]);
+  }, [dataLayer, searchInput, settings.apiKey]);
 
   const selectLocation = (loc: SavedLocation) => {
-    updateSettings({ activeLocation: loc, city: loc.label });
+    dataLayer.selectLocation(loc);
     setSearchInput('');
     setSearchResults([]);
     setSearchError(null);
-
-    setSavedLocations((prev) => {
-      const exists = prev.some((it) => it.id === loc.id);
-      const updated = exists ? prev : [loc, ...prev];
-      persistSaved(updated);
-      return updated;
-    });
 
     onClose();
   };
@@ -126,65 +93,25 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
     const cleanName = name.trim();
     if (!cleanName) return;
     try {
-      const g = await geocodeLocation(cleanName, settings.apiKey);
-      selectLocation(geocodedToSaved(g));
+      await dataLayer.selectCityByName(cleanName);
+      onClose();
     } catch (e) {
       console.error('Geocode failed', e);
-      selectLocation({
-        id: `pending:${cleanName}`,
-        label: cleanName,
-        lat: 0,
-        lon: 0,
-      });
     }
   };
 
   const handleDeleteSavedLocation = (e: React.MouseEvent, locationToDelete: SavedLocation) => {
     e.stopPropagation();
-    setSavedLocations((prev) => {
-      const updated = prev.filter((item) => item.id !== locationToDelete.id);
-      persistSaved(updated);
-      return updated;
-    });
+    dataLayer.removeSavedLocation(locationToDelete.id);
   };
 
   const handleUseGeolocation = () => {
-    if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser.');
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const { latitude, longitude } = position.coords;
-        try {
-          const rev = await reverseGeocode(latitude, longitude, settings.apiKey);
-          if (rev) {
-            selectLocation(geocodedToSaved(rev));
-          } else {
-            selectLocation({
-              id: `${latitude.toFixed(4)},${longitude.toFixed(4)}`,
-              label: `${latitude.toFixed(2)}, ${longitude.toFixed(2)}`,
-              lat: latitude,
-              lon: longitude,
-              country: 'GPS',
-            });
-          }
-        } catch {
-          selectLocation({
-            id: `${latitude.toFixed(4)},${longitude.toFixed(4)}`,
-            label: `${latitude.toFixed(2)}, ${longitude.toFixed(2)}`,
-            lat: latitude,
-            lon: longitude,
-            country: 'GPS',
-          });
-        }
-      },
-      (error) => {
+    void dataLayer.useCurrentLocation()
+      .then(onClose)
+      .catch((error) => {
         console.error('Error getting location', error);
-        alert('Could not access current location. Please verify device location permissions.');
-      }
-    );
+        alert(error instanceof Error ? error.message : 'Could not access current location.');
+      });
   };
 
   return (
@@ -200,7 +127,8 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
       onDragEnd={(_, info) => {
         if (Math.abs(info.velocity.y) > 400 || Math.abs(info.offset.y) > 60) onClose();
       }}
-      className="overflow-hidden mx-4 mt-2 rounded-2xl bg-[color:var(--sky-surface)] text-[color:var(--sky-fg)] border border-[color:var(--sky-border)] shadow-xl max-h-[460px] flex flex-col z-30"
+      className="overflow-hidden mx-4 mt-2 rounded-2xl text-[color:var(--sky-fg)] border border-[color:var(--sky-border)] shadow-xl max-h-[70dvh] flex flex-col z-30"
+      style={{ background: 'var(--sky-bg)' }}
     >
       <div className="p-4 flex flex-col min-h-0 overflow-hidden">
         {/* Header Bar */}
@@ -212,12 +140,13 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
           </h3>
         </div>
         <button
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={onClose}
-          className="p-1.5 bg-[color:var(--sky-card)] hover:bg-[color:var(--sky-card-2)] border border-[color:var(--sky-border)] text-[color:var(--sky-muted)] hover:text-[color:var(--sky-fg)] rounded-xl transition cursor-pointer"
+          className="h-11 w-11 flex items-center justify-center bg-[color:var(--sky-card)] hover:bg-[color:var(--sky-card-2)] border border-[color:var(--sky-border)] text-[color:var(--sky-muted)] hover:text-[color:var(--sky-fg)] rounded-xl transition cursor-pointer"
           title="Dismiss Selector"
           aria-label="Close location selector"
         >
-          <X size={15} />
+          <X size={18} />
         </button>
       </div>
 
@@ -236,11 +165,10 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
           <input
             id="locations-screen-city-input"
             type="text"
-            placeholder="Enter city (e.g., Zurich, London...)"
+            placeholder="City or place"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             className="w-full text-sm pl-9 pr-8 py-2.5 bg-[color:var(--sky-card)] border border-[color:var(--sky-border)] rounded-xl text-[color:var(--sky-fg)] placeholder-[color:var(--sky-dim)] focus:outline-none focus:border-[color:var(--sky-accent)] focus:ring-1 focus:ring-[color:var(--sky-accent)]"
-            autoFocus
           />
           {searchInput && (
             <button
