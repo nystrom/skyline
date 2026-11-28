@@ -15,7 +15,7 @@ interface Props {
   onWarningTap?: (warnings: WeatherWarning[]) => void;
 }
 
-export function DesignView({ weatherData, settings, design, onWarningTap, colorScheme }: Props) {
+export function DesignView({ weatherData, settings, design, colorScheme }: Props) {
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -45,9 +45,7 @@ export function DesignView({ weatherData, settings, design, onWarningTap, colorS
           colorScheme={colorScheme}
           showSunriseSunset={settings.showSunriseSunset}
           showMoonriseMoonset={settings.showMoonriseMoonset}
-          onSevereTap={onWarningTap
-            ? () => onWarningTap(weatherData.current.warnings ?? [])
-            : undefined}
+          warnings={weatherData.current.warnings ?? []}
         />
       );
   }

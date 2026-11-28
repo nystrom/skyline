@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import type { WxDayForecast, WxHour, WxIconType, WxScenario } from './wxTypes';
 import { fmtTemp } from './wxUtils';
 import { convertWindSpeed } from '../../utils/unitConverter';
-import type { UserSettings } from '../../types';
+import type { UserSettings, WeatherWarning } from '../../types';
 
 const HOURLY_VISIBLE = 48;
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif';
@@ -427,7 +427,7 @@ export interface HomeV4Props {
   colorScheme: 'light' | 'dark';
   showSunriseSunset: boolean;
   showMoonriseMoonset: boolean;
-  onSevereTap?: () => void;
+  warnings: WeatherWarning[];
 }
 
 type Detail =
@@ -446,7 +446,7 @@ function precipText(mmh: number, unit: PrecipUnit): string {
 }
 
 export function HomeV4({
-  s, units, windSpeedUnit, precipUnit, colorScheme, showSunriseSunset, showMoonriseMoonset, onSevereTap,
+  s, units, windSpeedUnit, precipUnit, colorScheme, showSunriseSunset, showMoonriseMoonset, warnings,
 }: HomeV4Props): ReactElement {
   const sky = applyScheme(computeSkyTheme(s.cond, s.sunriseMin, s.sunsetMin, s.nowMin), colorScheme);
   const theme = deriveV4Theme(sky);
@@ -584,10 +584,7 @@ export function HomeV4({
             </div>
             <button
               type="button"
-              onClick={() => {
-                if (isSevere) onSevereTap?.();
-                else setDetail({ kind: 'summary' });
-              }}
+              onClick={() => setDetail({ kind: 'summary' })}
               style={{
                 marginTop: 10, padding: 0, border: 'none', background: 'transparent', color: theme.fg,
                 font: 'inherit', fontSize: 15, lineHeight: 1.35, textAlign: 'left', cursor: 'pointer', maxWidth: 220,
@@ -821,7 +818,25 @@ export function HomeV4({
               <div style={{ paddingBottom: 8 }}>
                 <div style={{ fontSize: 16, lineHeight: 1.4 }}>{narrative.headline}</div>
                 {narrative.sub && <div style={{ marginTop: 6, color: sheetMuted, fontSize: 14 }}>{narrative.sub}</div>}
-                <div style={{ marginTop: 12, color: sheetMuted, fontSize: 14 }}>No weather warnings.</div>
+                {warnings.length === 0 ? (
+                  <div style={{ marginTop: 12, color: sheetMuted, fontSize: 14 }}>No weather warnings.</div>
+                ) : (
+                  <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    {warnings.map((w, i) => (
+                      <div key={`${w.event}-${i}`}>
+                        <div style={{ fontSize: 15, fontWeight: 650 }}>{w.event}</div>
+                        <div style={{ marginTop: 2, color: sheetMuted, fontSize: 13 }}>
+                          {w.starts.toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}
+                          {' – '}
+                          {w.ends.toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}
+                        </div>
+                        {w.description ? (
+                          <div style={{ marginTop: 4, color: sheetMuted, fontSize: 14, lineHeight: 1.4 }}>{w.description}</div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             {detail.kind === 'hour' && (
