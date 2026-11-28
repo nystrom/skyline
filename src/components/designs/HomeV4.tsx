@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import type { WxDayForecast, WxHour, WxIconType, WxScenario } from './wxTypes';
 import { fmtTemp } from './wxUtils';
 import { convertWindSpeed } from '../../utils/unitConverter';
@@ -451,6 +451,8 @@ export function HomeV4({
   const sky = applyScheme(computeSkyTheme(s.cond, s.sunriseMin, s.sunsetMin, s.nowMin), colorScheme);
   const theme = deriveV4Theme(sky);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const hoursRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -639,6 +641,34 @@ export function HomeV4({
       </div>
 
       <div className="v4-hours">
+      <div className="scrollbar-none" style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '12px 16px 0' }}>
+        {s.daily.slice(0, 16).map((d) => {
+          const on = (selectedDate ?? s.daily[0]?.dateLabel) === d.dateLabel;
+          return (
+            <button
+              key={d.dateLabel}
+              type="button"
+              onClick={() => {
+                setSelectedDate(d.dateLabel);
+                const hourIndex = hours.findIndex((h) => h.dateStr === d.dateLabel);
+                const slotIndex = slots.findIndex((slot) => slot.type === 'hour' && slot.i === hourIndex);
+                if (slotIndex >= 0) {
+                  hoursRef.current?.scrollTo({ left: Math.max(0, slotLeft[slotIndex] - 12), behavior: 'smooth' });
+                }
+              }}
+              style={{
+                flex: '0 0 auto', border: 'none', borderRadius: 999, minHeight: 40, padding: '8px 14px',
+                background: on ? theme.fg : 'transparent',
+                color: on ? (theme.lightBg ? '#f6f1e6' : '#121a2b') : theme.fg,
+                boxShadow: on ? 'none' : `inset 0 0 0 1px ${theme.divider}`,
+                font: 'inherit', fontSize: 14, fontWeight: 650, cursor: 'pointer',
+              }}
+            >
+              {d.day} {d.dateNum}
+            </button>
+          );
+        })}
+      </div>
       {/* hourly section header */}
       <div style={{ display: 'flex', alignItems: 'center', padding: '16px 24px 8px' }}>
         <div style={{ fontSize: 9.5, fontFamily: MONO, textTransform: 'uppercase', letterSpacing: '1.2px', color: theme.fgDim }}>
@@ -648,7 +678,7 @@ export function HomeV4({
 
       {/* hourly card with temp curve */}
       <div style={{ margin: '0 16px', borderRadius: 14, overflow: 'hidden', ...theme.glass }}>
-        <div style={{ overflowX: 'auto', overflowY: 'hidden' }}>
+        <div ref={hoursRef} className="scrollbar-none" style={{ overflowX: 'auto', overflowY: 'hidden' }}>
           <div style={{ position: 'relative', width: trackW, height: 132 }}>
             <svg
               width={trackW} height={SVG_H}
@@ -722,8 +752,8 @@ export function HomeV4({
               border: 'none', background: 'transparent', color: 'inherit', font: 'inherit', cursor: 'pointer', textAlign: 'left',
               borderBottom: i < arr.length - 1 ? `1px solid ${theme.divider}` : 'none',
             }}>
-              <div style={{ fontSize: 14, fontWeight: i === 0 ? 600 : 400, color: theme.fg, width: 72, flexShrink: 0 }}>
-                {d.day}
+              <div style={{ fontSize: 14, fontWeight: i === 0 ? 600 : 400, color: theme.fg, width: 78, flexShrink: 0 }}>
+                {d.day} {d.dateNum}
               </div>
               <div style={{ width: 24, display: 'flex', justifyContent: 'center', flexShrink: 0 }}>
                 {weatherIcon(d.cond, 28)}
