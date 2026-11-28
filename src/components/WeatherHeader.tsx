@@ -212,12 +212,12 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
     >
       {/* TOP BAR: location · time + controls */}
       <div className={overlayMode
-        ? 'flex items-center justify-between px-6 pt-[10px] pb-0'
+        ? 'flex items-center justify-between gap-3 px-5 pt-[10px] pb-2'
         : 'flex items-center justify-between px-4 pt-3'}>
         <button
           onClick={handleToggleLocations}
           className={overlayMode
-            ? 'flex items-center gap-[5px] text-[16px] font-medium text-[color:var(--v4-header-fg,rgba(255,255,255,0.96))] hover:opacity-80 transition-colors cursor-pointer leading-none tracking-[-0.3px]'
+            ? 'flex items-center gap-[5px] min-w-0 text-[16px] font-medium text-[color:var(--v4-header-fg,rgba(255,255,255,0.96))] hover:opacity-80 transition-colors cursor-pointer leading-none tracking-[-0.3px]'
             : 'flex items-center gap-1 sky-mono text-[13px] font-bold tracking-wider uppercase text-[color:var(--sky-dim)] hover:text-[color:var(--sky-muted)] transition-colors cursor-pointer'}
           aria-label="Change location"
         >
@@ -226,12 +226,20 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
               <path d="M5 0C2.24 0 0 2.24 0 5c0 3.75 5 8 5 8s5-4.25 5-8c0-2.76-2.24-5-5-5zm0 6.8A1.8 1.8 0 115 3.2 1.8 1.8 0 015 6.8z" />
             </svg>
           )}
-          <span>{headerLocationLabel}</span>
+          <span className={overlayMode ? 'truncate' : undefined}>{headerLocationLabel}</span>
           {overlayMode
             ? <span style={{ fontSize: 10, opacity: 0.55, marginTop: 1 }}>▼</span>
             : <ChevronDown size={14} className="opacity-70 mt-[-1px] shrink-0" />}
         </button>
-        <div className="flex items-center gap-2">
+        {overlayMode && (
+          <div className="flex items-baseline gap-1.5 min-w-0 flex-1 justify-end text-[color:var(--v4-header-fg,white)]">
+            <span className="text-[22px] font-semibold tabular-nums tracking-tight leading-none">
+              {convertTemp(current.temp, settings.tempUnit)}°
+            </span>
+            <span className="text-[13px] opacity-75 truncate">{current.description}</span>
+          </div>
+        )}
+        <div className="flex items-center gap-2 shrink-0">
           {isLoading && (
             <RefreshCw size={13} className={overlayMode ? 'opacity-60 animate-spin' : 'text-[color:var(--sky-dim)] animate-spin'} />
           )}
