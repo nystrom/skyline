@@ -650,6 +650,7 @@ export function HomeV4({
 
       {/* hourly card with temp curve */}
       <div style={{ margin: '0 16px', borderRadius: 14, overflow: 'hidden', ...theme.glass }}>
+        <div style={{ position: 'relative' }}>
         <div ref={hoursRef} className="scrollbar-none" style={{ overflowX: 'auto', overflowY: 'hidden' }}>
           <div style={{ position: 'relative', width: trackW, height: 132 }}>
             <svg
@@ -701,6 +702,11 @@ export function HomeV4({
               );
             })}
           </div>
+        </div>
+        <div aria-hidden style={{
+          position: 'absolute', top: 0, right: 0, bottom: 0, width: 36, pointerEvents: 'none',
+          background: `linear-gradient(to right, transparent, ${theme.glass.background})`,
+        }} />
         </div>
         {markers.map((m) => {
           const name = m.kind === 'sunrise' ? 'Sunrise' : m.kind === 'sunset' ? 'Sunset' : m.kind === 'moonrise' ? 'Moonrise' : 'Moonset';
