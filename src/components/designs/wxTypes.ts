@@ -21,6 +21,7 @@ export interface WxSky {
 
 export interface WxHour {
   label: string;
+  at: number;
   dayLabel: string;  // "Today", "Tomorrow", "Mon", etc.
   dateStr: string;   // "Jun 6"
   night: boolean;
@@ -69,6 +70,7 @@ export interface WxMarker {
   kind: 'sunrise' | 'sunset' | 'moonrise' | 'moonset';
   label: string;
   at: number;
+  dateLabel: string;
 }
 
 export interface WxScenario {

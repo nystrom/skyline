@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
-import type { WxDayForecast, WxHour, WxIconType, WxScenario } from './wxTypes';
+import type { WxDayForecast, WxHour, WxIconType, WxMarker, WxScenario } from './wxTypes';
 import { fmtTemp } from './wxUtils';
 import { convertWindSpeed } from '../../utils/unitConverter';
 import type { UserSettings, WeatherWarning } from '../../types';
@@ -35,6 +35,14 @@ function lerpHex(a: string, b: string, t: number): string {
   const [ar, ag, ab] = hexToRgb(a);
   const [br, bg, bb] = hexToRgb(b);
   return rgbToHex(ar + (br - ar) * t, ag + (bg - ag) * t, ab + (bb - ab) * t);
+}
+
+function relLuma(hex: string): number {
+  const lin = hexToRgb(hex).map((c) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
 }
 
 // ── sky theme system ──────────────────────────────────────────────────────────
@@ -143,6 +151,18 @@ function computeSkyTheme(
 
 // ── derived UI theme ──────────────────────────────────────────────────────────
 
+interface IconInk {
+  sun: string;
+  sunFill: string;
+  cloud: string;
+  cloudFill: string;
+  rain: string;
+  moon: string;
+  moonFill: string;
+  bolt: string;
+  fog: string;
+}
+
 interface V4Theme {
   grad: string;
   fg: string;
@@ -157,87 +177,147 @@ interface V4Theme {
   curveColor: string;
   curveFill: string;
   lightBg: boolean;
+  onSky: string;
+  onSkyMuted: string;
+  chipOffBg: string;
+  chipOffBorder: string;
+  chipOnBg: string;
+  chipOnFg: string;
+  icon: IconInk;
 }
+
+function skyChrome(stops: GradStops): Pick<V4Theme, 'onSky' | 'onSkyMuted' | 'chipOffBg' | 'chipOffBorder' | 'chipOnBg' | 'chipOnFg'> {
+  const pale = relLuma(lerpHex(stops[0], stops[1], 0.4)) > 0.42;
+  if (pale) {
+    return {
+      onSky: '#073642',
+      onSkyMuted: 'rgba(7,54,66,0.78)',
+      chipOffBg: 'rgba(7,54,66,0.10)',
+      chipOffBorder: 'rgba(7,54,66,0.38)',
+      chipOnBg: '#073642',
+      chipOnFg: '#f6f1e6',
+    };
+  }
+  return {
+    onSky: '#ffffff',
+    onSkyMuted: 'rgba(255,255,255,0.86)',
+    chipOffBg: 'rgba(255,255,255,0.16)',
+    chipOffBorder: 'rgba(255,255,255,0.55)',
+    chipOnBg: '#ffffff',
+    chipOnFg: '#073642',
+  };
+}
+
+const ICON_ON_LIGHT: IconInk = {
+  sun: '#a85f00',
+  sunFill: 'rgba(232,148,16,0.42)',
+  cloud: '#24384c',
+  cloudFill: 'rgba(70,98,128,0.38)',
+  rain: '#0c5ea8',
+  moon: '#24356e',
+  moonFill: 'rgba(36,53,110,0.18)',
+  bolt: '#a85f00',
+  fog: '#24384c',
+};
+
+const ICON_ON_DARK: IconInk = {
+  sun: '#ffd24a',
+  sunFill: 'rgba(255,210,74,0.34)',
+  cloud: '#f3f8ff',
+  cloudFill: 'rgba(214,230,255,0.34)',
+  rain: '#9ad8ff',
+  moon: '#e4ecff',
+  moonFill: 'rgba(190,210,255,0.28)',
+  bolt: '#ffe14a',
+  fog: '#f3f8ff',
+};
 
 function deriveV4Theme(sky: SkyTheme): V4Theme {
   const grad = makeGrad(sky.stops);
+  const chrome = skyChrome(sky.stops);
   if (sky.lightBg) {
     return {
       grad,
-      fg: 'rgba(7,54,66,0.95)',
-      fgMuted: 'rgba(7,54,66,0.68)',
-      fgDim: 'rgba(7,54,66,0.42)',
-      divider: 'rgba(7,54,66,0.08)',
+      fg: '#073642',
+      fgMuted: 'rgba(7,54,66,0.78)',
+      fgDim: 'rgba(7,54,66,0.64)',
+      divider: 'rgba(7,54,66,0.16)',
       glass: {
         background: '#f7f1e4',
-        border: '1px solid rgba(7,54,66,0.12)',
+        border: '1px solid rgba(7,54,66,0.16)',
       },
-      accentBlue: '#1562a8',
-      barGrad: 'linear-gradient(90deg, #1562a8, #268bd2)',
-      rangeBg: 'rgba(7,54,66,0.10)',
-      trackBg: 'rgba(7,54,66,0.12)',
-      curveColor: '#1a72b8',
-      curveFill: '#268bd2',
+      accentBlue: '#0e5ea8',
+      barGrad: 'linear-gradient(90deg, #0e5ea8, #1a7ec4)',
+      rangeBg: 'rgba(7,54,66,0.18)',
+      trackBg: 'rgba(7,54,66,0.16)',
+      curveColor: '#0e5ea8',
+      curveFill: '#1a7ec4',
       lightBg: true,
+      icon: ICON_ON_LIGHT,
+      ...chrome,
     };
   }
   return {
     grad,
-    fg: 'rgba(224,238,255,0.96)',
-    fgMuted: 'rgba(205,228,255,0.85)',
-    fgDim: 'rgba(255,255,255,0.38)',
-    divider: 'rgba(255,255,255,0.06)',
+    fg: '#eef4ff',
+    fgMuted: 'rgba(232,242,255,0.84)',
+    fgDim: 'rgba(232,242,255,0.70)',
+    divider: 'rgba(255,255,255,0.16)',
     glass: {
       background: '#121a2b',
-      border: '1px solid rgba(255,255,255,0.14)',
+      border: '1px solid rgba(255,255,255,0.20)',
     },
-    accentBlue: '#68c8ff',
-    barGrad: 'linear-gradient(90deg, #4490c0, #5ec4ff)',
-    rangeBg: 'rgba(255,255,255,0.10)',
-    trackBg: 'rgba(255,255,255,0.12)',
-    curveColor: '#4da8e8',
-    curveFill: '#5bbeff',
+    accentBlue: '#8fd4ff',
+    barGrad: 'linear-gradient(90deg, #3d9ad4, #8fd4ff)',
+    rangeBg: 'rgba(255,255,255,0.20)',
+    trackBg: 'rgba(255,255,255,0.16)',
+    curveColor: '#8fd4ff',
+    curveFill: '#5ec4ff',
     lightBg: false,
+    icon: ICON_ON_DARK,
+    ...chrome,
   };
 }
 
 // ── icon helpers ──────────────────────────────────────────────────────────────
 
-function weatherIcon(cond: WxIconType | string, size: number): ReactElement {
-  const sw = Math.max(1.5, size / 20);
+function weatherIcon(cond: WxIconType | string, size: number, ink: IconInk): ReactElement {
+  const sw = Math.max(2, size / 18);
+  const cloud = (d: string) =>
+    `<path d="${d}" fill="${ink.cloudFill}" stroke="${ink.cloud}" stroke-width="${sw}" stroke-linejoin="round"/>`;
   let inner = '';
   switch (cond) {
     case 'clear':
-      inner = `<circle cx="32" cy="32" r="13" fill="rgba(255,215,80,0.22)" stroke="#ffd750" stroke-width="${sw}"/><g stroke="#ffd750" stroke-width="${sw}" stroke-linecap="round"><line x1="32" y1="8" x2="32" y2="14"/><line x1="32" y1="50" x2="32" y2="56"/><line x1="8" y1="32" x2="14" y2="32"/><line x1="50" y1="32" x2="56" y2="32"/><line x1="15.5" y1="15.5" x2="19.8" y2="19.8"/><line x1="44.2" y1="44.2" x2="48.5" y2="48.5"/><line x1="48.5" y1="15.5" x2="44.2" y2="19.8"/><line x1="19.8" y1="44.2" x2="15.5" y2="48.5"/></g>`;
+      inner = `<circle cx="32" cy="32" r="13" fill="${ink.sunFill}" stroke="${ink.sun}" stroke-width="${sw}"/><g stroke="${ink.sun}" stroke-width="${sw}" stroke-linecap="round"><line x1="32" y1="8" x2="32" y2="14"/><line x1="32" y1="50" x2="32" y2="56"/><line x1="8" y1="32" x2="14" y2="32"/><line x1="50" y1="32" x2="56" y2="32"/><line x1="15.5" y1="15.5" x2="19.8" y2="19.8"/><line x1="44.2" y1="44.2" x2="48.5" y2="48.5"/><line x1="48.5" y1="15.5" x2="44.2" y2="19.8"/><line x1="19.8" y1="44.2" x2="15.5" y2="48.5"/></g>`;
       break;
     case 'clear-night':
-      inner = `<path d="M38 12 C26 14 18 23 18 34 C18 46 28 55 40 54 C48 53 54 48 56 41 C50 44 42 43 37 38 C30 32 29 22 34 15 C35.5 13 36.8 12.3 38 12 Z" fill="rgba(160,185,255,0.15)" stroke="rgba(160,185,255,0.85)" stroke-width="${sw}" stroke-linejoin="round"/><circle cx="48" cy="16" r="1.8" fill="rgba(200,215,255,0.8)"/><circle cx="54" cy="22" r="1.2" fill="rgba(200,215,255,0.6)"/><circle cx="44" cy="8" r="1.4" fill="rgba(200,215,255,0.7)"/>`;
+      inner = `<path d="M38 12 C26 14 18 23 18 34 C18 46 28 55 40 54 C48 53 54 48 56 41 C50 44 42 43 37 38 C30 32 29 22 34 15 C35.5 13 36.8 12.3 38 12 Z" fill="${ink.moonFill}" stroke="${ink.moon}" stroke-width="${sw}" stroke-linejoin="round"/><circle cx="48" cy="16" r="1.8" fill="${ink.moon}"/><circle cx="54" cy="22" r="1.2" fill="${ink.moon}"/><circle cx="44" cy="8" r="1.4" fill="${ink.moon}"/>`;
       break;
     case 'partly':
     case 'partly-night':
-      inner = `<circle cx="25" cy="23" r="10" fill="rgba(255,215,80,0.18)" stroke="#ffd750" stroke-width="${sw}"/><g stroke="#ffd750" stroke-width="${sw * 0.85}" stroke-linecap="round"><line x1="25" y1="7" x2="25" y2="12"/><line x1="10" y1="23" x2="15" y2="23"/><line x1="13.5" y1="11.5" x2="16.7" y2="14.7"/><line x1="36.5" y1="11.5" x2="33.3" y2="14.7"/></g><path d="M52 50 H22 C16.5 50 12 45.5 12 40 C12 34.5 16.5 30 22 30 C22.5 30 23 30.05 23.5 30.1 C24.5 25.5 28.6 22 33.5 22 C39.3 22 44 26.7 44 32.5 C44 32.9 44 33.3 43.95 33.7 C47.4 34.2 50 37.1 50 40.6 C50 46 52 50 52 50 Z" fill="rgba(220,235,255,0.16)" stroke="rgba(220,235,255,0.72)" stroke-width="${sw}"/>`;
+      inner = `<circle cx="25" cy="23" r="10" fill="${ink.sunFill}" stroke="${ink.sun}" stroke-width="${sw}"/><g stroke="${ink.sun}" stroke-width="${sw * 0.85}" stroke-linecap="round"><line x1="25" y1="7" x2="25" y2="12"/><line x1="10" y1="23" x2="15" y2="23"/><line x1="13.5" y1="11.5" x2="16.7" y2="14.7"/><line x1="36.5" y1="11.5" x2="33.3" y2="14.7"/></g>${cloud('M52 50 H22 C16.5 50 12 45.5 12 40 C12 34.5 16.5 30 22 30 C22.5 30 23 30.05 23.5 30.1 C24.5 25.5 28.6 22 33.5 22 C39.3 22 44 26.7 44 32.5 C44 32.9 44 33.3 43.95 33.7 C47.4 34.2 50 37.1 50 40.6 C50 46 52 50 52 50 Z')}`;
       break;
     case 'cloudy':
-      inner = `<path d="M54 44 H18 C11.4 44 6 38.6 6 32 C6 25.4 11.4 20 18 20 C18.6 20 19.2 20.06 19.8 20.15 C21.5 14.4 26.8 10 33 10 C40.7 10 47 16.3 47 24 C47 24.6 46.97 25.2 46.9 25.8 C51.4 26.7 55 30.7 55 35.5 C55 40.2 54 44 54 44 Z" fill="rgba(200,220,255,0.14)" stroke="rgba(200,220,255,0.68)" stroke-width="${sw}" stroke-linejoin="round"/>`;
+      inner = cloud('M54 44 H18 C11.4 44 6 38.6 6 32 C6 25.4 11.4 20 18 20 C18.6 20 19.2 20.06 19.8 20.15 C21.5 14.4 26.8 10 33 10 C40.7 10 47 16.3 47 24 C47 24.6 46.97 25.2 46.9 25.8 C51.4 26.7 55 30.7 55 35.5 C55 40.2 54 44 54 44 Z');
       break;
     case 'drizzle':
     case 'rain':
-      inner = `<path d="M50 36 H18 C12.5 36 8 31.5 8 26 C8 20.5 12.5 16 18 16 C18.5 16 19 16.04 19.5 16.12 C21 10.9 25.8 7 31.5 7 C38.4 7 44 12.6 44 19.5 C44 20 43.97 20.5 43.9 21 C47.9 21.8 51 25.4 51 29.7 C51 33.2 50 36 50 36 Z" fill="rgba(180,215,255,0.14)" stroke="rgba(180,215,255,0.70)" stroke-width="${sw}" stroke-linejoin="round"/><g stroke="#78ccff" stroke-width="${sw}" stroke-linecap="round"><line x1="22" y1="43" x2="20" y2="51"/><line x1="32" y1="43" x2="30" y2="51"/><line x1="42" y1="43" x2="40" y2="51"/><line x1="27" y1="47" x2="25" y2="55"/><line x1="37" y1="47" x2="35" y2="55"/></g>`;
+      inner = `${cloud('M50 36 H18 C12.5 36 8 31.5 8 26 C8 20.5 12.5 16 18 16 C18.5 16 19 16.04 19.5 16.12 C21 10.9 25.8 7 31.5 7 C38.4 7 44 12.6 44 19.5 C44 20 43.97 20.5 43.9 21 C47.9 21.8 51 25.4 51 29.7 C51 33.2 50 36 50 36 Z')}<g stroke="${ink.rain}" stroke-width="${sw}" stroke-linecap="round"><line x1="22" y1="43" x2="20" y2="51"/><line x1="32" y1="43" x2="30" y2="51"/><line x1="42" y1="43" x2="40" y2="51"/><line x1="27" y1="47" x2="25" y2="55"/><line x1="37" y1="47" x2="35" y2="55"/></g>`;
       break;
     case 'heavy':
-      inner = `<path d="M50 33 H18 C12.5 33 8 28.5 8 23 C8 17.5 12.5 13 18 13 C18.5 13 19 13.04 19.5 13.12 C21 7.9 25.8 4 31.5 4 C38.4 4 44 9.6 44 16.5 C44 17 43.97 17.5 43.9 18 C47.9 18.8 51 22.4 51 26.7 C51 30 50 33 50 33 Z" fill="rgba(120,180,240,0.16)" stroke="rgba(120,180,240,0.72)" stroke-width="${sw}" stroke-linejoin="round"/><g stroke="#78ccff" stroke-width="${sw * 1.2}" stroke-linecap="round"><line x1="20" y1="40" x2="17" y2="52"/><line x1="30" y1="40" x2="27" y2="52"/><line x1="40" y1="40" x2="37" y2="52"/><line x1="25" y1="46" x2="22" y2="58"/><line x1="35" y1="46" x2="32" y2="58"/><line x1="45" y1="40" x2="42" y2="52"/></g>`;
+      inner = `${cloud('M50 33 H18 C12.5 33 8 28.5 8 23 C8 17.5 12.5 13 18 13 C18.5 13 19 13.04 19.5 13.12 C21 7.9 25.8 4 31.5 4 C38.4 4 44 9.6 44 16.5 C44 17 43.97 17.5 43.9 18 C47.9 18.8 51 22.4 51 26.7 C51 30 50 33 50 33 Z')}<g stroke="${ink.rain}" stroke-width="${sw * 1.2}" stroke-linecap="round"><line x1="20" y1="40" x2="17" y2="52"/><line x1="30" y1="40" x2="27" y2="52"/><line x1="40" y1="40" x2="37" y2="52"/><line x1="25" y1="46" x2="22" y2="58"/><line x1="35" y1="46" x2="32" y2="58"/><line x1="45" y1="40" x2="42" y2="52"/></g>`;
       break;
     case 'storm':
-      inner = `<path d="M52 33 H18 C12.5 33 8 28.5 8 23 C8 17.5 12.5 13 18 13 C18.5 13 19 13.04 19.5 13.12 C21 7.9 25.8 4 31.5 4 C38.4 4 44 9.6 44 16.5 C44 17 43.97 17.5 43.9 18 C47.9 18.8 52 22.4 52 26.7 C52 30 52 33 52 33 Z" fill="rgba(80,95,130,0.24)" stroke="rgba(180,200,240,0.52)" stroke-width="${sw}" stroke-linejoin="round"/><polyline points="34,36 28,46 33,46 26,58 38,44 32,44 38,36" fill="rgba(255,210,50,0.18)" stroke="#ffd832" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>`;
+      inner = `${cloud('M52 33 H18 C12.5 33 8 28.5 8 23 C8 17.5 12.5 13 18 13 C18.5 13 19 13.04 19.5 13.12 C21 7.9 25.8 4 31.5 4 C38.4 4 44 9.6 44 16.5 C44 17 43.97 17.5 43.9 18 C47.9 18.8 52 22.4 52 26.7 C52 30 52 33 52 33 Z')}<polyline points="34,36 28,46 33,46 26,58 38,44 32,44 38,36" fill="${ink.sunFill}" stroke="${ink.bolt}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>`;
       break;
     case 'snow':
-      inner = `<path d="M50 30 H18 C12.5 30 8 25.5 8 20 C8 14.5 12.5 10 18 10 C18.5 10 19 10.04 19.5 10.12 C21 4.9 25.8 1 31.5 1 C38.4 1 44 6.6 44 13.5 C44 14 43.97 14.5 43.9 15 C47.9 15.8 51 19.4 51 23.7 C51 27 50 30 50 30 Z" fill="rgba(200,230,255,0.16)" stroke="rgba(220,236,255,0.8)" stroke-width="${sw}" stroke-linejoin="round"/><g stroke="rgba(230,242,255,0.95)" stroke-width="${sw * 0.7}" stroke-linecap="round"><line x1="22" y1="38" x2="22" y2="50"/><line x1="17" y1="41" x2="27" y2="47"/><line x1="27" y1="41" x2="17" y2="47"/><line x1="36" y1="40" x2="36" y2="52"/><line x1="31" y1="43" x2="41" y2="49"/><line x1="41" y1="43" x2="31" y2="49"/><line x1="48" y1="36" x2="48" y2="46"/><line x1="44" y1="38" x2="52" y2="44"/><line x1="52" y1="38" x2="44" y2="44"/></g>`;
+      inner = `${cloud('M50 30 H18 C12.5 30 8 25.5 8 20 C8 14.5 12.5 10 18 10 C18.5 10 19 10.04 19.5 10.12 C21 4.9 25.8 1 31.5 1 C38.4 1 44 6.6 44 13.5 C44 14 43.97 14.5 43.9 15 C47.9 15.8 51 19.4 51 23.7 C51 27 50 30 50 30 Z')}<g stroke="${ink.cloud}" stroke-width="${sw * 0.75}" stroke-linecap="round"><line x1="22" y1="38" x2="22" y2="50"/><line x1="17" y1="41" x2="27" y2="47"/><line x1="27" y1="41" x2="17" y2="47"/><line x1="36" y1="40" x2="36" y2="52"/><line x1="31" y1="43" x2="41" y2="49"/><line x1="41" y1="43" x2="31" y2="49"/><line x1="48" y1="36" x2="48" y2="46"/><line x1="44" y1="38" x2="52" y2="44"/><line x1="52" y1="38" x2="44" y2="44"/></g>`;
       break;
     case 'fog':
-      inner = `<g stroke="rgba(220,230,240,0.9)" stroke-width="${sw * 1.4}" stroke-linecap="round"><path d="M10 24 H40"/><path d="M18 32 H54"/><path d="M8 40 H46"/><path d="M22 48 H50"/></g>`;
+      inner = `<g stroke="${ink.fog}" stroke-width="${sw * 1.35}" stroke-linecap="round"><path d="M10 24 H40"/><path d="M18 32 H54"/><path d="M8 40 H46"/><path d="M22 48 H50"/></g>`;
       break;
     default:
-      inner = `<circle cx="32" cy="32" r="12" fill="rgba(200,225,255,0.14)" stroke="rgba(200,225,255,0.58)" stroke-width="${size / 20}"/>`;
+      inner = `<circle cx="32" cy="32" r="12" fill="${ink.cloudFill}" stroke="${ink.cloud}" stroke-width="${sw}"/>`;
   }
   return (
     <svg
@@ -245,6 +325,26 @@ function weatherIcon(cond: WxIconType | string, size: number): ReactElement {
       style={{ display: 'block', overflow: 'visible' }}
       dangerouslySetInnerHTML={{ __html: inner }}
     />
+  );
+}
+
+function astroGlyph(kind: WxMarker['kind'], color: string): ReactElement {
+  const moon = kind === 'moonrise' || kind === 'moonset';
+  if (moon) {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+        <path d="M10.2 2.1A5.6 5.6 0 1 0 14 10.4 4.3 4.3 0 0 1 10.2 2.1Z" fill={color} />
+      </svg>
+    );
+  }
+  const setting = kind === 'sunset';
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+      <circle cx="8" cy={setting ? 8.5 : 7} r="3" fill={color} />
+      {setting
+        ? <path d="M2.2 12.8h11.6" stroke={color} strokeWidth="1.3" strokeLinecap="round" />
+        : <g stroke={color} strokeWidth="1.3" strokeLinecap="round"><path d="M8 1.2v1.8M3.4 3.4l1.3 1.3M12.6 3.4 11.3 4.7M1.4 7.4h1.8M12.8 7.4h1.8" /></g>}
+    </svg>
   );
 }
 
@@ -481,11 +581,11 @@ export function HomeV4({
     : buildNarrative(hours);
   const curMm = hours[0]?.mm ?? 0;
 
-  // hourly temp curve, with sunrise and moon columns in the same row
+  // hourly temp curve; sun and moon are lines on this same card
   const HOUR_W = 72;
-  const MARK_W = 76;
   const GAP = 6;
   const SVG_H = 48;
+  const TRACK_H = 156;
   const temps = hours.map((h) => h.t);
   const tMin = Math.min(...temps) - 1;
   const tMax = Math.max(...temps) + 1;
@@ -510,31 +610,21 @@ export function HomeV4({
     if (minutesFromNow <= 0 || minutesFromNow >= hourlyWindow) return [];
     return [{ ...marker, minutesFromNow }];
   });
-  const sortedMarks = [...markers].sort((a, b) => a.minutesFromNow - b.minutesFromNow);
-  type TimelineSlot =
-    | { type: 'hour'; hour: WxHour; i: number }
-    | { type: 'mark'; ev: (typeof sortedMarks)[number] };
-  const slots: TimelineSlot[] = [];
-  let markCursor = 0;
-  hours.forEach((hour, i) => {
-    const boundary = (i + 0.5) * 60;
-    while (markCursor < sortedMarks.length && sortedMarks[markCursor].minutesFromNow <= boundary) {
-      slots.push({ type: 'mark', ev: sortedMarks[markCursor++] });
-    }
-    slots.push({ type: 'hour', hour, i });
-  });
-  while (markCursor < sortedMarks.length) slots.push({ type: 'mark', ev: sortedMarks[markCursor++] });
-
-  let cursor = 16;
-  const pts: [number, number][] = [];
-  const slotLeft: number[] = [];
-  for (const slot of slots) {
-    const width = slot.type === 'hour' ? HOUR_W : MARK_W;
-    slotLeft.push(cursor);
-    if (slot.type === 'hour') pts.push([cursor + width / 2, mapY(slot.hour.t)]);
-    cursor += width + GAP;
-  }
-  const trackW = Math.max(cursor + 20, 1);
+  const hourLeft = (i: number) => 16 + i * (HOUR_W + GAP);
+  const hourCenter = (i: number) => hourLeft(i) + HOUR_W / 2;
+  const markerX = (at: number): number | null => {
+    if (hours.length === 0) return null;
+    const last = hours.length - 1;
+    if (at <= hours[0].at) return hourCenter(0);
+    if (at >= hours[last].at) return hourCenter(last);
+    let i = 0;
+    while (i < last && hours[i + 1].at < at) i += 1;
+    const spanMs = hours[i + 1].at - hours[i].at;
+    const t = spanMs === 0 ? 0 : (at - hours[i].at) / spanMs;
+    return hourCenter(i) + (hourCenter(i + 1) - hourCenter(i)) * t;
+  };
+  const pts: [number, number][] = hours.map((hour, i) => [hourCenter(i), mapY(hour.t)]);
+  const trackW = Math.max(hourLeft(Math.max(hours.length - 1, 0)) + HOUR_W + 20, 1);
   const lp = smoothPath(pts);
   const fp = pts.length > 0
     ? `${lp} L ${pts[pts.length - 1][0]} ${SVG_H} L ${pts[0][0]} ${SVG_H} Z`
@@ -542,7 +632,7 @@ export function HomeV4({
 
   const sheetBg = theme.lightBg ? '#f6f1e6' : '#121a2b';
   const sheetFg = theme.lightBg ? '#073642' : '#e7f0ff';
-  const sheetMuted = theme.lightBg ? 'rgba(7,54,66,0.62)' : 'rgba(231,240,255,0.68)';
+  const sheetMuted = theme.lightBg ? 'rgba(7,54,66,0.72)' : 'rgba(231,240,255,0.78)';
 
   return (
     <div className="v4-page" style={{
@@ -572,7 +662,7 @@ export function HomeV4({
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, fontSize: 13, fontFamily: MONO }}>
               <span style={{ color: theme.fgMuted }}>High {fmt(s.hiC)}</span>
               <span style={{ color: theme.fgDim }}>·</span>
-              <span style={{ color: theme.fgDim }}>Low {fmt(s.loC)}</span>
+              <span style={{ color: theme.fgMuted }}>Low {fmt(s.loC)}</span>
             </div>
             <button
               type="button"
@@ -583,11 +673,11 @@ export function HomeV4({
               }}
             >
               {narrative.headline}
-              {narrative.sub ? <div style={{ marginTop: 4, color: theme.fgDim, fontSize: 13 }}>{narrative.sub}</div> : null}
+              {narrative.sub ? <div style={{ marginTop: 4, color: theme.fgMuted, fontSize: 13 }}>{narrative.sub}</div> : null}
             </button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-            {weatherIcon(s.cond, 72)}
+            {weatherIcon(s.cond, 72, theme.icon)}
             <div style={{ fontSize: 16, color: theme.fgMuted, letterSpacing: '-0.2px', textAlign: 'center' }}>
               {s.condLabel}
             </div>
@@ -623,17 +713,16 @@ export function HomeV4({
               onClick={() => {
                 setSelectedDate(d.dateLabel);
                 const hourIndex = hours.findIndex((h) => h.dateStr === d.dateLabel);
-                const slotIndex = slots.findIndex((slot) => slot.type === 'hour' && slot.i === hourIndex);
-                if (slotIndex >= 0) {
-                  hoursRef.current?.scrollTo({ left: Math.max(0, slotLeft[slotIndex] - 12), behavior: 'smooth' });
+                if (hourIndex >= 0) {
+                  hoursRef.current?.scrollTo({ left: Math.max(0, hourLeft(hourIndex) - 12), behavior: 'smooth' });
                 }
               }}
               style={{
-                flex: '0 0 auto', border: 'none', borderRadius: 999, minHeight: 40, padding: '8px 14px',
-                background: on ? theme.fg : 'transparent',
-                color: on ? (theme.lightBg ? '#f6f1e6' : '#121a2b') : theme.fg,
-                boxShadow: on ? 'none' : `inset 0 0 0 1px ${theme.divider}`,
-                font: 'inherit', fontSize: 14, fontWeight: 650, cursor: 'pointer',
+                flex: '0 0 auto', borderRadius: 999, minHeight: 40, padding: '8px 14px',
+                background: on ? theme.chipOnBg : theme.chipOffBg,
+                color: on ? theme.chipOnFg : theme.onSky,
+                border: on ? '1.5px solid transparent' : `1.5px solid ${theme.chipOffBorder}`,
+                font: 'inherit', fontSize: 14, fontWeight: on ? 700 : 600, cursor: 'pointer',
               }}
             >
               {d.day} {d.dateNum}
@@ -643,7 +732,7 @@ export function HomeV4({
       </div>
       {/* hourly section header */}
       <div style={{ display: 'flex', alignItems: 'center', padding: '16px 24px 8px' }}>
-        <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: '-0.1px', color: theme.fgMuted }}>
+        <div style={{ fontSize: 14, fontWeight: 650, letterSpacing: '-0.1px', color: theme.onSky }}>
           Next 48 hours
         </div>
       </div>
@@ -652,53 +741,61 @@ export function HomeV4({
       <div style={{ margin: '0 16px', borderRadius: 14, overflow: 'hidden', ...theme.glass }}>
         <div style={{ position: 'relative' }}>
         <div ref={hoursRef} className="scrollbar-none" style={{ overflowX: 'auto', overflowY: 'hidden' }}>
-          <div style={{ position: 'relative', width: trackW, height: 132 }}>
+          <div style={{ position: 'relative', width: trackW, height: TRACK_H }}>
             <svg
               width={trackW} height={SVG_H}
               style={{ position: 'absolute', top: 28, left: 0, pointerEvents: 'none' }}
             >
               <defs>
                 <linearGradient id="v4sg" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={theme.curveFill} stopOpacity={0.22} />
-                  <stop offset="100%" stopColor={theme.curveFill} stopOpacity={0.02} />
+                  <stop offset="0%" stopColor={theme.curveFill} stopOpacity={0.38} />
+                  <stop offset="100%" stopColor={theme.curveFill} stopOpacity={0.04} />
                 </linearGradient>
               </defs>
               <path d={fp} fill="url(#v4sg)" />
-              <path d={lp} fill="none" stroke={theme.curveColor} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+              <path d={lp} fill="none" stroke={theme.curveColor} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            {slots.map((slot, slotIndex) => {
-              const left = slotLeft[slotIndex];
-              if (slot.type === 'mark') {
-                const sun = slot.ev.kind === 'sunrise' || slot.ev.kind === 'sunset';
-                const labelColor = sun
-                  ? (slot.ev.kind === 'sunrise' ? (theme.lightBg ? '#9a6000' : '#ffd166') : (theme.lightBg ? '#884000' : '#f4a62a'))
+            {hours.map((h, i) => (
+              <button key={`h-${i}`} type="button" onClick={() => setDetail({ kind: 'hour', hour: h })} style={{
+                position: 'absolute', left: hourLeft(i), top: 6, width: HOUR_W, display: 'flex', flexDirection: 'column', alignItems: 'center',
+                background: 'transparent', border: 'none', color: 'inherit', font: 'inherit', cursor: 'pointer', padding: 0,
+              }}>
+                <div style={{ fontSize: 12, color: i === 0 ? theme.fg : theme.fgMuted, fontWeight: i === 0 ? 700 : 600, fontFamily: MONO }}>
+                  {i === 0 ? 'Now' : h.label}
+                </div>
+                <div style={{ marginTop: 28 }}>{weatherIcon(h.cond, 28, theme.icon)}</div>
+                <div style={{ fontSize: 16, fontWeight: 650, color: theme.fg, marginTop: 4 }}>{fmt(h.t)}</div>
+                <div style={{ fontSize: 11, color: theme.accentBlue, fontFamily: MONO, minHeight: 14 }}>
+                  {h.prob >= 15 ? `${h.prob}%` : ''}
+                </div>
+              </button>
+            ))}
+            {markers.map((m) => {
+              const x = markerX(m.at);
+              if (x == null) return null;
+              const color = m.kind === 'sunrise'
+                ? (theme.lightBg ? '#9a6000' : '#ffd166')
+                : m.kind === 'sunset'
+                  ? (theme.lightBg ? '#884000' : '#f4a62a')
                   : (theme.lightBg ? '#3a4a88' : '#c9d6ff');
-                const name = slot.ev.kind === 'sunrise' ? 'Sunrise' : slot.ev.kind === 'sunset' ? 'Sunset' : slot.ev.kind === 'moonrise' ? 'Moonrise' : 'Moonset';
-                return (
-                  <div key={`${slot.ev.kind}-${slot.ev.at}`} style={{
-                    position: 'absolute', left, top: 8, width: MARK_W, textAlign: 'center', color: labelColor,
-                    fontFamily: MONO, fontSize: 11, lineHeight: 1.25,
-                  }}>
-                    <div style={{ fontSize: 13 }}>{name}</div>
-                    <div style={{ marginTop: 36, fontWeight: 650 }}>{slot.ev.label}</div>
-                  </div>
-                );
-              }
-              const h = slot.hour;
+              const name = m.kind === 'sunrise' ? 'Sunrise' : m.kind === 'sunset' ? 'Sunset' : m.kind === 'moonrise' ? 'Moonrise' : 'Moonset';
               return (
-                <button key={`h-${slot.i}`} type="button" onClick={() => setDetail({ kind: 'hour', hour: h })} style={{
-                  position: 'absolute', left, top: 6, width: HOUR_W, display: 'flex', flexDirection: 'column', alignItems: 'center',
-                  background: 'transparent', border: 'none', color: 'inherit', font: 'inherit', cursor: 'pointer', padding: 0,
+                <div key={`${m.kind}-${m.at}`} aria-label={`${name} ${m.label}`} style={{
+                  position: 'absolute', left: x, top: 0, bottom: 0, width: 0, pointerEvents: 'none', color, zIndex: 2,
                 }}>
-                  <div style={{ fontSize: 12, color: slot.i === 0 ? theme.fg : theme.fgDim, fontWeight: slot.i === 0 ? 700 : 500, fontFamily: MONO }}>
-                    {slot.i === 0 ? 'Now' : h.label}
+                  <div style={{
+                    position: 'absolute', left: 0, top: 36, bottom: 4, width: 2,
+                    transform: 'translateX(-1px)', background: color, borderRadius: 1,
+                  }} />
+                  <div style={{
+                    position: 'absolute', left: 0, top: 0, transform: 'translateX(-50%)',
+                    display: 'flex', flexDirection: 'column', alignItems: 'center',
+                    background: theme.glass.background, borderRadius: 8, padding: '1px 3px 2px',
+                  }}>
+                    {astroGlyph(m.kind, color)}
+                    <div style={{ fontSize: 10, fontFamily: MONO, fontWeight: 650, lineHeight: 1.1 }}>{m.label}</div>
                   </div>
-                  <div style={{ marginTop: 28 }}>{weatherIcon(h.cond, 28)}</div>
-                  <div style={{ fontSize: 16, fontWeight: 650, color: theme.fg, marginTop: 4 }}>{fmt(h.t)}</div>
-                  <div style={{ fontSize: 11, color: theme.accentBlue, fontFamily: MONO, minHeight: 14 }}>
-                    {h.prob >= 15 ? `${h.prob}%` : ''}
-                  </div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -708,25 +805,13 @@ export function HomeV4({
           background: `linear-gradient(to right, transparent, ${theme.glass.background})`,
         }} />
         </div>
-        {markers.map((m) => {
-          const name = m.kind === 'sunrise' ? 'Sunrise' : m.kind === 'sunset' ? 'Sunset' : m.kind === 'moonrise' ? 'Moonrise' : 'Moonset';
-          return (
-            <div key={`${m.kind}-${m.at}`} style={{
-              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-              padding: '12px 16px', borderTop: `1px solid ${theme.divider}`, fontSize: 15,
-            }}>
-              <span>{name}</span>
-              <span style={{ fontFamily: MONO, fontWeight: 650 }}>{m.label}</span>
-            </div>
-          );
-        })}
       </div>
       </div>
 
       <div className="v4-days">
       {/* daily section header */}
       <div style={{ display: 'flex', alignItems: 'center', padding: '16px 24px 8px' }}>
-        <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: '-0.1px', color: theme.fgMuted }}>
+        <div style={{ fontSize: 14, fontWeight: 650, letterSpacing: '-0.1px', color: theme.onSky }}>
           {s.daily.length}-day forecast
         </div>
       </div>
@@ -746,16 +831,16 @@ export function HomeV4({
                 {d.day} {d.dateNum}
               </div>
               <div style={{ width: 24, display: 'flex', justifyContent: 'center', flexShrink: 0 }}>
-                {weatherIcon(d.cond, 28)}
+                {weatherIcon(d.cond, 28, theme.icon)}
               </div>
               <div style={{ fontSize: 10.5, color: d.prob < 12 ? theme.fgDim : theme.accentBlue, fontFamily: MONO, width: 30, textAlign: 'right', flexShrink: 0 }}>
                 {d.prob >= 12 ? `${d.prob}%` : ''}
               </div>
               <div style={{ flex: 1 }} />
-              <div style={{ fontSize: 12.5, color: theme.fgDim, fontFamily: MONO, width: 24, textAlign: 'right' }}>
+              <div style={{ fontSize: 13, color: theme.fgMuted, fontFamily: MONO, width: 24, textAlign: 'right' }}>
                 {fmt(d.loC)}
               </div>
-              <div style={{ width: 52, height: 4, background: theme.rangeBg, borderRadius: 2, position: 'relative', overflow: 'hidden' }}>
+              <div style={{ width: 56, height: 6, background: theme.rangeBg, borderRadius: 3, position: 'relative', overflow: 'hidden' }}>
                 <div style={{ position: 'absolute', top: 0, height: '100%', borderRadius: 2, background: theme.barGrad, left: `${lp2}%`, width: `${wp2}%` }} />
               </div>
               <div style={{ fontSize: 12.5, fontWeight: 500, color: theme.fg, fontFamily: MONO, width: 24 }}>
@@ -834,7 +919,7 @@ export function HomeV4({
             )}
             {detail.kind === 'hour' && (
               <div style={{ display: 'flex', gap: 14, alignItems: 'center', paddingBottom: 10 }}>
-                {weatherIcon(detail.hour.cond, 48)}
+                {weatherIcon(detail.hour.cond, 48, theme.icon)}
                 <div>
                   <div style={{ fontSize: 16 }}>{COND_LABEL[detail.hour.cond] ?? detail.hour.cond}</div>
                   <div style={{ marginTop: 4, fontSize: 22, fontWeight: 650 }}>{fmt(detail.hour.t)}</div>
@@ -846,7 +931,7 @@ export function HomeV4({
             )}
             {detail.kind === 'day' && (
               <div style={{ display: 'flex', gap: 14, alignItems: 'center', paddingBottom: 10 }}>
-                {weatherIcon(detail.day.cond, 48)}
+                {weatherIcon(detail.day.cond, 48, theme.icon)}
                 <div>
                   <div style={{ fontSize: 16 }}>{detail.day.note || COND_LABEL[detail.day.cond] || detail.day.cond}</div>
                   <div style={{ marginTop: 4, fontSize: 18 }}>

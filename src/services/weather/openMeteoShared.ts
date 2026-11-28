@@ -15,7 +15,7 @@ import { wmoToDesc, wmoToIcon } from './wmoUtils';
 import { formatDayKeyAtLocation } from '../../utils/unitConverter';
 
 const BASE_PARAMS =
-  'current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day,cloud_cover&hourly=temperature_2m,relative_humidity_2m,weather_code,precipitation_probability,precipitation,is_day,cloud_cover,wind_speed_10m,wind_direction_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,wind_direction_10m_dominant&timezone=auto&forecast_days=16&wind_speed_unit=ms&timeformat=unixtime';
+  'current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day,cloud_cover&hourly=temperature_2m,relative_humidity_2m,weather_code,precipitation_probability,precipitation,is_day,cloud_cover,wind_speed_10m,wind_direction_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,wind_direction_10m_dominant&timezone=auto&forecast_days=16&wind_speed_unit=ms&timeformat=unixtime';
 
 interface ExtensionDay {
   time: number;
@@ -23,6 +23,7 @@ interface ExtensionDay {
   temp_max: number;
   temp_min: number;
   precip_prob: number;
+  precip_sum: number;
   sunrise: number;
   sunset: number;
   wind_speed: number;
@@ -74,7 +75,7 @@ function parseOpenMeteoRawBundle(
       description: wmoToDesc(coalesceNumber(daily.weather_code[i], 0)),
       iconName: wmoToIcon(coalesceNumber(daily.weather_code[i], 0), true),
       precipProb: coalesceNumber(daily.precipitation_probability_max[i]),
-      precipAccum: 0,
+      precipAccum: coalesceNumber(daily.precipitation_sum?.[i]),
       windSpeed: coalesceNumber(daily.wind_speed_10m_max[i]),
       windDeg: coalesceNumber(daily.wind_direction_10m_dominant[i]),
       sunrise: sunriseVal,
@@ -102,7 +103,7 @@ function parseOpenMeteoRawBundle(
         description: wmoToDesc(ext.weather_code),
         iconName: wmoToIcon(ext.weather_code, true),
         precipProb: ext.precip_prob || 0,
-        precipAccum: 0,
+        precipAccum: ext.precip_sum || 0,
         windSpeed: ext.wind_speed,
         windDeg: ext.wind_deg,
         sunrise: new Date(ext.sunrise * 1000),
@@ -151,7 +152,7 @@ function parseOpenMeteoRawBundle(
 
 async function fetchExtensionDays(lat: number, lon: number, rateLimitKey: string): Promise<ExtensionDay[]> {
   try {
-    const extUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,wind_direction_10m_dominant&timezone=auto&forecast_days=16&wind_speed_unit=ms&timeformat=unixtime&models=best_match`;
+    const extUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,wind_direction_10m_dominant&timezone=auto&forecast_days=16&wind_speed_unit=ms&timeformat=unixtime&models=best_match`;
     const extRes = await fetchWithRateLimit(rateLimitKey, extUrl);
     if (!extRes.ok) return [];
     const extData = await extRes.json();
@@ -162,6 +163,7 @@ async function fetchExtensionDays(lat: number, lon: number, rateLimitKey: string
       temp_max: extData.daily.temperature_2m_max?.[i] ?? 15,
       temp_min: extData.daily.temperature_2m_min?.[i] ?? 10,
       precip_prob: extData.daily.precipitation_probability_max?.[i] ?? 0,
+      precip_sum: extData.daily.precipitation_sum?.[i] ?? 0,
       sunrise: extData.daily.sunrise?.[i] ?? t + 6 * 3600,
       sunset: extData.daily.sunset?.[i] ?? t + 18 * 3600,
       wind_speed: extData.daily.wind_speed_10m_max?.[i] ?? 0,

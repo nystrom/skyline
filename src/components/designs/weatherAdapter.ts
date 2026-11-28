@@ -1,6 +1,6 @@
 import { WeatherData, WeatherTimelineEvent, DailyForecast } from '../../types';
 import { WeatherKind } from '../../services/weather/weatherKind';
-import { formatTimeAtLocation } from '../../utils/unitConverter';
+import { formatShortDateAtLocation, formatTimeAtLocation } from '../../utils/unitConverter';
 import type { WxScenario, WxSky, WxHour, WxDayForecast, WxIconType, WxMarker, WxPrecip, WxSevere } from './wxTypes';
 import { intensityLabel } from './wxUtils';
 
@@ -52,6 +52,7 @@ function astroMarkers(events: WeatherTimelineEvent[], clockFormat: '12h' | '24h'
       kind: event.type as WxMarker['kind'],
       label: formatTimeShort(event.time, clockFormat, timeZone),
       at: event.time.getTime(),
+      dateLabel: formatShortDateAtLocation(event.time, { timeZone }),
     }];
   });
 }
@@ -245,6 +246,7 @@ function hourlyFromEvents(events: WeatherTimelineEvent[], limit: number, clockFo
     const mm = (e.precipAccum ?? 0);
     return {
       label: formatHourLabel(e.time, clockFormat, timeZone),
+      at: e.time.getTime(),
       dayLabel: hourDayLabel(e.time, timeZone),
       dateStr: hourDateStr(e.time, timeZone),
       night: isNight,

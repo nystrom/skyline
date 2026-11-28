@@ -343,6 +343,35 @@ function trimToDays(
   return { daily: trimmedDaily, hourly: trimmedHourly };
 }
 
+function localHour(
+  date: Date,
+  tzOpts: { timeZone?: string; offsetMinutes?: number }
+): number {
+  if (tzOpts.timeZone) {
+    const hour = new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      hourCycle: 'h23',
+      timeZone: tzOpts.timeZone,
+    }).formatToParts(date).find((part) => part.type === 'hour')?.value;
+    return Number(hour ?? '0') % 24;
+  }
+  if (typeof tzOpts.offsetMinutes === 'number') {
+    return new Date(date.getTime() + tzOpts.offsetMinutes * 60_000).getUTCHours();
+  }
+  return date.getHours();
+}
+
+/** True when the hourly series starts at the beginning of the local day, not at "now". */
+function hourlyCoversLocalDay(
+  hours: StandardHourlyPoint[],
+  tzOpts: { timeZone?: string; offsetMinutes?: number }
+): boolean {
+  const observed = hours.filter((h) => !h.interpolated);
+  if (observed.length < 18) return false;
+  const earliest = observed.reduce((a, b) => (a.time < b.time ? a : b));
+  return localHour(earliest.time, tzOpts) <= 1;
+}
+
 function enrichDailyFromHourly(
   daily: StandardDailyPoint[],
   hourly: StandardHourlyPoint[],
@@ -353,12 +382,21 @@ function enrichDailyFromHourly(
   return daily.map((day) => {
     const key = formatDayKeyAtLocation(day.date, tzOpts);
     const dayHours = hourly.filter((h) => formatDayKeyAtLocation(h.time, tzOpts) === key);
-    const precipAccum = dayHours.reduce((sum, h) => sum + h.precipAccum, 0);
-    const peakTempTime = computePeakTempTime(dayHours);
-    const dayTemps = dayHours.map((h) => h.temp);
-    const tempMin = dayTemps.length > 0 ? Math.min(...dayTemps) : day.tempMin;
-    const tempMax = dayTemps.length > 0 ? Math.max(...dayTemps) : day.tempMax;
+    const observed = dayHours.filter((h) => !h.interpolated);
+    const coversDay = hourlyCoversLocalDay(observed, tzOpts);
+    const observedTemps = observed.map((h) => h.temp).filter(Number.isFinite);
+    const hourlyMin = observedTemps.length > 0 ? Math.min(...observedTemps) : NaN;
+    const hourlyMax = observedTemps.length > 0 ? Math.max(...observedTemps) : NaN;
+    // Hourly values may only widen the day's range. A partial series can set a
+    // lower minimum or a higher maximum, and cannot pull either back in.
+    let tempMin = Number.isFinite(day.tempMin) ? day.tempMin : hourlyMin;
+    let tempMax = Number.isFinite(day.tempMax) ? day.tempMax : hourlyMax;
+    if (Number.isFinite(hourlyMin)) tempMin = Math.min(tempMin, hourlyMin);
+    if (Number.isFinite(hourlyMax)) tempMax = Math.max(tempMax, hourlyMax);
 
+    const hourlyPrecip = observed.reduce((sum, h) => sum + h.precipAccum, 0);
+    const precipAccum = coversDay ? Math.max(day.precipAccum, hourlyPrecip) : day.precipAccum;
+    const peakTempTime = coversDay ? computePeakTempTime(observed) : null;
     const description = getNormalizedDescription(day.kind, day.precipProb);
 
     return {
