@@ -26,6 +26,8 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
   const [searchResults, setSearchResults] = useState<GeocodedLocation[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
 
   // Listen for Escape key to close the locations screen
@@ -106,12 +108,15 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
   };
 
   const handleUseGeolocation = () => {
+    setLocating(true);
+    setLocationError(null);
     void dataLayer.useCurrentLocation()
       .then(onClose)
       .catch((error) => {
         console.error('Error getting location', error);
-        alert(error instanceof Error ? error.message : 'Could not access current location.');
-      });
+        setLocationError(error instanceof Error ? error.message : 'Could not access current location.');
+      })
+      .finally(() => setLocating(false));
   };
 
   return (
@@ -180,11 +185,12 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
         <button
           type="button"
           onClick={handleUseGeolocation}
-          className="p-2.5 bg-[color:var(--sky-card)] hover:bg-[color:var(--sky-card-2)] border border-[color:var(--sky-border)] text-[color:var(--sky-accent)] rounded-xl transition cursor-pointer shrink-0"
+          disabled={locating}
+          className="h-11 w-11 flex items-center justify-center bg-[color:var(--sky-card)] hover:bg-[color:var(--sky-card-2)] border border-[color:var(--sky-border)] text-[color:var(--sky-accent)] rounded-xl transition cursor-pointer shrink-0 disabled:opacity-70"
           title="Use my current location"
           aria-label="Detect my GPS location"
         >
-          <Crosshair size={17} />
+          {locating ? <RefreshCw size={17} className="animate-spin" /> : <Crosshair size={17} />}
         </button>
         <button
           type="submit"
@@ -193,6 +199,9 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
           Go
         </button>
       </form>
+      {locationError && (
+        <p className="mb-3 text-sm text-[color:var(--sky-danger)]">{locationError}</p>
+      )}
 
       {/* Search Results Area */}
       {searchInput.trim().length > 2 && (
