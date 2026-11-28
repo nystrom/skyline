@@ -459,18 +459,15 @@ export function HomeV4({
     isSevere ? 'severe' : upcomingSnow ? 'snow' : s.precip.kind === 'rain' ? 'rain' : 'none';
   const curMm = hours[0]?.mm ?? 0;
 
-  // hourly temp curve
-  const PITCH = 50, COL_W = 48, SVG_H = 40;
-  const totalW = hours.length * PITCH;
+  // hourly temp curve, with sunrise and moon columns in the same row
+  const HOUR_W = 72;
+  const MARK_W = 76;
+  const GAP = 6;
+  const SVG_H = 48;
   const temps = hours.map((h) => h.t);
   const tMin = Math.min(...temps) - 1;
   const tMax = Math.max(...temps) + 1;
-  const mapY = (t: number) => 4 + ((tMax - t) / (tMax - tMin)) * (SVG_H - 8);
-  const pts = hours.map((h, i): [number, number] => [i * PITCH + COL_W / 2, mapY(h.t)]);
-  const lp = smoothPath(pts);
-  const fp = pts.length > 0
-    ? `${lp} L ${pts[pts.length - 1][0]} ${SVG_H} L ${pts[0][0]} ${SVG_H} Z`
-    : '';
+  const mapY = (t: number) => 6 + ((tMax - t) / (tMax - tMin || 1)) * (SVG_H - 12);
 
   // 7-day range geometry
   const allHi = s.daily.map((d) => d.hiC);
@@ -491,6 +488,36 @@ export function HomeV4({
     if (minutesFromNow <= 0 || minutesFromNow >= hourlyWindow) return [];
     return [{ ...marker, minutesFromNow }];
   });
+  const sortedMarks = [...markers].sort((a, b) => a.minutesFromNow - b.minutesFromNow);
+  type TimelineSlot =
+    | { type: 'hour'; hour: WxHour; i: number }
+    | { type: 'mark'; ev: (typeof sortedMarks)[number] };
+  const slots: TimelineSlot[] = [];
+  let markCursor = 0;
+  hours.forEach((hour, i) => {
+    const boundary = (i + 0.5) * 60;
+    while (markCursor < sortedMarks.length && sortedMarks[markCursor].minutesFromNow <= boundary) {
+      slots.push({ type: 'mark', ev: sortedMarks[markCursor++] });
+    }
+    slots.push({ type: 'hour', hour, i });
+  });
+  while (markCursor < sortedMarks.length) slots.push({ type: 'mark', ev: sortedMarks[markCursor++] });
+
+  let cursor = 16;
+  const pts: [number, number][] = [];
+  const slotLeft: number[] = [];
+  for (const slot of slots) {
+    const width = slot.type === 'hour' ? HOUR_W : MARK_W;
+    slotLeft.push(cursor);
+    if (slot.type === 'hour') pts.push([cursor + width / 2, mapY(slot.hour.t)]);
+    cursor += width + GAP;
+  }
+  const trackW = Math.max(cursor + 20, 1);
+  const lp = smoothPath(pts);
+  const fp = pts.length > 0
+    ? `${lp} L ${pts[pts.length - 1][0]} ${SVG_H} L ${pts[0][0]} ${SVG_H} Z`
+    : '';
+
   const sheetBg = theme.lightBg ? '#f6f1e6' : '#121a2b';
   const sheetFg = theme.lightBg ? '#073642' : '#e7f0ff';
   const sheetMuted = theme.lightBg ? 'rgba(7,54,66,0.62)' : 'rgba(231,240,255,0.68)';
@@ -616,66 +643,55 @@ export function HomeV4({
       {/* hourly card with temp curve */}
       <div style={{ margin: '0 16px', borderRadius: 14, overflow: 'hidden', ...theme.glass }}>
         <div style={{ overflowX: 'auto', overflowY: 'hidden' }}>
-          <div style={{ display: 'flex', gap: 2, padding: '0 12px 8px', position: 'relative', width: totalW + 72 }}>
+          <div style={{ position: 'relative', width: trackW, height: 132 }}>
             <svg
-              width={totalW} height={SVG_H}
-              style={{ position: 'absolute', top: 22, left: 12, pointerEvents: 'none', overflow: 'visible' }}
+              width={trackW} height={SVG_H}
+              style={{ position: 'absolute', top: 28, left: 0, pointerEvents: 'none' }}
             >
               <defs>
                 <linearGradient id="v4sg" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={theme.curveFill} stopOpacity={0.20} />
+                  <stop offset="0%" stopColor={theme.curveFill} stopOpacity={0.22} />
                   <stop offset="100%" stopColor={theme.curveFill} stopOpacity={0.02} />
                 </linearGradient>
               </defs>
               <path d={fp} fill="url(#v4sg)" />
-              <path d={lp} fill="none" stroke={theme.curveColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" opacity={0.65} />
+              <path d={lp} fill="none" stroke={theme.curveColor} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            {markers.map((ev) => {
-              const x = 12 + (ev.minutesFromNow / 60) * PITCH;
-              const sun = ev.kind === 'sunrise' || ev.kind === 'sunset';
-              const lineColor = sun
-                ? (ev.kind === 'sunrise' ? 'rgba(255,200,60,0.70)' : 'rgba(250,140,40,0.65)')
-                : 'rgba(180,200,255,0.55)';
-              const labelColor = sun
-                ? (ev.kind === 'sunrise'
-                  ? (theme.lightBg ? '#9a6000' : '#ffd166')
-                  : (theme.lightBg ? '#884000' : '#f4a62a'))
-                : (theme.lightBg ? '#3a4a88' : '#c9d6ff');
-              const glyph = ev.kind === 'sunrise' ? '↑' : ev.kind === 'sunset' ? '↓' : ev.kind === 'moonrise' ? '☾' : '☽';
-              const placeLeft = x > 64;
-              return (
-                <div key={`${ev.kind}-${ev.at}`} style={{ position: 'absolute', left: x, top: 0, bottom: 0, width: 1, background: lineColor, pointerEvents: 'none', zIndex: 2 }}>
-                  <div style={{
-                    position: 'absolute', top: 4, fontSize: 9, fontFamily: MONO, color: labelColor,
-                    whiteSpace: 'nowrap', lineHeight: 1.35, textAlign: placeLeft ? 'right' : 'left',
-                    ...(placeLeft ? { right: 4 } : { left: 4 }),
+            {slots.map((slot, slotIndex) => {
+              const left = slotLeft[slotIndex];
+              if (slot.type === 'mark') {
+                const sun = slot.ev.kind === 'sunrise' || slot.ev.kind === 'sunset';
+                const labelColor = sun
+                  ? (slot.ev.kind === 'sunrise' ? (theme.lightBg ? '#9a6000' : '#ffd166') : (theme.lightBg ? '#884000' : '#f4a62a'))
+                  : (theme.lightBg ? '#3a4a88' : '#c9d6ff');
+                const name = slot.ev.kind === 'sunrise' ? 'Sunrise' : slot.ev.kind === 'sunset' ? 'Sunset' : slot.ev.kind === 'moonrise' ? 'Moonrise' : 'Moonset';
+                return (
+                  <div key={`${slot.ev.kind}-${slot.ev.at}`} style={{
+                    position: 'absolute', left, top: 8, width: MARK_W, textAlign: 'center', color: labelColor,
+                    fontFamily: MONO, fontSize: 11, lineHeight: 1.25,
                   }}>
-                    {glyph}<br />{ev.label}
+                    <div style={{ fontSize: 13 }}>{name}</div>
+                    <div style={{ marginTop: 36, fontWeight: 650 }}>{slot.ev.label}</div>
                   </div>
-                </div>
+                );
+              }
+              const h = slot.hour;
+              return (
+                <button key={`h-${slot.i}`} type="button" onClick={() => setDetail({ kind: 'hour', hour: h })} style={{
+                  position: 'absolute', left, top: 6, width: HOUR_W, display: 'flex', flexDirection: 'column', alignItems: 'center',
+                  background: 'transparent', border: 'none', color: 'inherit', font: 'inherit', cursor: 'pointer', padding: 0,
+                }}>
+                  <div style={{ fontSize: 12, color: slot.i === 0 ? theme.fg : theme.fgDim, fontWeight: slot.i === 0 ? 700 : 500, fontFamily: MONO }}>
+                    {slot.i === 0 ? 'Now' : h.label}
+                  </div>
+                  <div style={{ marginTop: 28 }}>{weatherIcon(h.cond, 28)}</div>
+                  <div style={{ fontSize: 16, fontWeight: 650, color: theme.fg, marginTop: 4 }}>{fmt(h.t)}</div>
+                  <div style={{ fontSize: 11, color: theme.accentBlue, fontFamily: MONO, minHeight: 14 }}>
+                    {h.prob >= 15 ? `${h.prob}%` : ''}
+                  </div>
+                </button>
               );
             })}
-            {hours.map((h, i) => (
-              <button key={i} type="button" onClick={() => setDetail({ kind: 'hour', hour: h })} style={{
-                width: 48, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center',
-                padding: '6px 0 4px', borderRadius: 10, position: 'relative', zIndex: 1,
-                background: 'transparent', border: 'none', color: 'inherit', font: 'inherit', cursor: 'pointer',
-              }}>
-                <div style={{ fontSize: 10, color: i === 0 ? theme.fgMuted : theme.fgDim, fontWeight: i === 0 ? 600 : 400, fontFamily: MONO, fontVariantNumeric: 'tabular-nums' }}>
-                  {i === 0 ? 'Now' : h.label}
-                </div>
-                <div style={{ height: 36 }} />
-                <div style={{ margin: '2px 0 3px' }}>
-                  {weatherIcon(h.cond, 22)}
-                </div>
-                <div style={{ fontSize: 13, fontWeight: 500, color: theme.fg, fontVariantNumeric: 'tabular-nums' }}>
-                  {fmt(h.t)}
-                </div>
-                <div style={{ fontSize: 9, color: theme.accentBlue, fontFamily: MONO, marginTop: 2, minHeight: 11 }}>
-                  {h.prob >= 15 ? `${h.prob}%` : ''}
-                </div>
-              </button>
-            ))}
           </div>
         </div>
       </div>
