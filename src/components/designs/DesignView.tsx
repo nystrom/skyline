@@ -41,6 +41,7 @@ export function DesignView({ weatherData, settings, design, onWarningTap, colorS
           s={s}
           units={units}
           windSpeedUnit={windSpeedUnit}
+          precipUnit={precipUnit}
           colorScheme={colorScheme}
           showSunriseSunset={settings.showSunriseSunset}
           showMoonriseMoonset={settings.showMoonriseMoonset}

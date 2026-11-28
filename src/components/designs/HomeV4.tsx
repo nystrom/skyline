@@ -417,11 +417,13 @@ function Label({ children, color }: { children: ReactNode; color: string }): Rea
 }
 
 type WindUnit = UserSettings['windSpeedUnit'];
+type PrecipUnit = UserSettings['precipUnit'];
 
 export interface HomeV4Props {
   s: WxScenario;
   units: 'C' | 'F';
   windSpeedUnit: WindUnit;
+  precipUnit: PrecipUnit;
   colorScheme: 'light' | 'dark';
   showSunriseSunset: boolean;
   showMoonriseMoonset: boolean;
@@ -437,8 +439,14 @@ function windText(ms: number, unit: WindUnit): string {
   return `${convertWindSpeed(ms, unit)} ${unit}`;
 }
 
+function precipText(mmh: number, unit: PrecipUnit): string {
+  if (unit === 'cm/h') return `${(mmh / 10).toFixed(2)} cm/h`;
+  if (unit === 'in/h') return `${(mmh / 25.4).toFixed(2)} in/h`;
+  return `${mmh.toFixed(1)} mm/h`;
+}
+
 export function HomeV4({
-  s, units, windSpeedUnit, colorScheme, showSunriseSunset, showMoonriseMoonset, onSevereTap,
+  s, units, windSpeedUnit, precipUnit, colorScheme, showSunriseSunset, showMoonriseMoonset, onSevereTap,
 }: HomeV4Props): ReactElement {
   const sky = applyScheme(computeSkyTheme(s.cond, s.sunriseMin, s.sunsetMin, s.nowMin), colorScheme);
   const theme = deriveV4Theme(sky);
@@ -621,7 +629,7 @@ export function HomeV4({
         <div style={{ flex: 1, padding: '10px 14px' }}>
           <Label color={theme.fgDim}>Rate</Label>
           <div style={{ fontSize: 14, fontWeight: 500, color: curMm > 0 ? theme.accentBlue : theme.fgMuted, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
-            {curMm > 0 ? `${curMm.toFixed(1)} mm/h` : 'Dry'}
+            {curMm > 0 ? precipText(curMm, precipUnit) : 'Dry'}
           </div>
         </div>
       </div>
@@ -785,7 +793,7 @@ export function HomeV4({
                   <div style={{ fontSize: 16 }}>{COND_LABEL[detail.hour.cond] ?? detail.hour.cond}</div>
                   <div style={{ marginTop: 4, fontSize: 22, fontWeight: 650 }}>{fmt(detail.hour.t)}</div>
                   <div style={{ marginTop: 4, color: sheetMuted, fontSize: 14 }}>
-                    {detail.hour.prob}% chance · {detail.hour.mm > 0 ? `${detail.hour.mm.toFixed(1)} mm/h` : 'Dry'} · {windText(detail.hour.windMs, windSpeedUnit)}
+                    {detail.hour.prob}% chance · {detail.hour.mm > 0 ? precipText(detail.hour.mm, precipUnit) : 'Dry'} · {windText(detail.hour.windMs, windSpeedUnit)}
                   </div>
                 </div>
               </div>
