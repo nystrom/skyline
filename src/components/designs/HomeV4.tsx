@@ -727,6 +727,18 @@ export function HomeV4({
             })}
           </div>
         </div>
+        {markers.map((m) => {
+          const name = m.kind === 'sunrise' ? 'Sunrise' : m.kind === 'sunset' ? 'Sunset' : m.kind === 'moonrise' ? 'Moonrise' : 'Moonset';
+          return (
+            <div key={`${m.kind}-${m.at}`} style={{
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+              padding: '12px 16px', borderTop: `1px solid ${theme.divider}`, fontSize: 15,
+            }}>
+              <span>{name}</span>
+              <span style={{ fontFamily: MONO, fontWeight: 650 }}>{m.label}</span>
+            </div>
+          );
+        })}
       </div>
       </div>
 
