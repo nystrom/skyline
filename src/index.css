@@ -221,6 +221,22 @@
   .animate-pulse { animation: none !important; }
 }
 
+/* Wide short screens: temperature on the left, the next hours on the right. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .v4-page {
+    display: grid;
+    grid-template-columns: minmax(260px, 42%) minmax(0, 1fr);
+    align-items: start;
+    column-gap: 4px;
+    padding-bottom: calc(28px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .v4-now { grid-column: 1; grid-row: 1; min-width: 0; }
+  .v4-hours { grid-column: 2; grid-row: 1; min-width: 0; }
+  .v4-days { grid-column: 1 / -1; grid-row: 2; }
+  .v4-temp { font-size: 64px !important; letter-spacing: -3px !important; }
+}
+
 /* Hide scrollbars */
 .scrollbar-none::-webkit-scrollbar {
   display: none;

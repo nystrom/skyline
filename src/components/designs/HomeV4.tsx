@@ -551,21 +551,24 @@ export function HomeV4({
   const sheetMuted = theme.lightBg ? 'rgba(7,54,66,0.62)' : 'rgba(231,240,255,0.68)';
 
   return (
-    <div style={{
+    <div className="v4-page" style={{
       minHeight: '100dvh',
       background: theme.grad,
       fontFamily: FONT,
       color: theme.fg,
       paddingTop: 8,
       paddingBottom: 'calc(96px + env(safe-area-inset-bottom))',
+      paddingLeft: 'env(safe-area-inset-left)',
+      paddingRight: 'env(safe-area-inset-right)',
       WebkitFontSmoothing: 'antialiased',
     }}>
+      <div className="v4-now">
       {/* hero */}
       <div style={{ padding: '10px 16px 0' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, borderRadius: 18, padding: '16px 20px', ...theme.glass }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-              <div style={{ fontSize: 100, fontWeight: 900, lineHeight: 1, letterSpacing: -5, color: theme.fg, fontVariantNumeric: 'tabular-nums' }}>
+              <div className="v4-temp" style={{ fontSize: 100, fontWeight: 900, lineHeight: 1, letterSpacing: -5, color: theme.fg, fontVariantNumeric: 'tabular-nums' }}>
                 {fmtTemp(s.tempC, units)}
               </div>
               <div style={{ fontSize: 30, fontWeight: 600, color: theme.accentBlue, marginTop: 12 }}>
@@ -633,7 +636,9 @@ export function HomeV4({
           </div>
         </div>
       </div>
+      </div>
 
+      <div className="v4-hours">
       {/* hourly section header */}
       <div style={{ display: 'flex', alignItems: 'center', padding: '16px 24px 8px' }}>
         <div style={{ fontSize: 9.5, fontFamily: MONO, textTransform: 'uppercase', letterSpacing: '1.2px', color: theme.fgDim }}>
@@ -696,7 +701,9 @@ export function HomeV4({
           </div>
         </div>
       </div>
+      </div>
 
+      <div className="v4-days">
       {/* daily section header */}
       <div style={{ display: 'flex', alignItems: 'center', padding: '16px 24px 8px' }}>
         <div style={{ fontSize: 9.5, fontFamily: MONO, textTransform: 'uppercase', letterSpacing: '1.2px', color: theme.fgDim }}>
@@ -737,6 +744,7 @@ export function HomeV4({
             </button>
           );
         })}
+      </div>
       </div>
 
       {detail && (
