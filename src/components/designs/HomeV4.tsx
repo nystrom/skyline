@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import type { WxDayForecast, WxHour, WxIconType, WxScenario } from './wxTypes';
 import { fmtTemp } from './wxUtils';
 import { convertWindSpeed } from '../../utils/unitConverter';
@@ -248,9 +248,9 @@ function weatherIcon(cond: WxIconType | string, size: number): ReactElement {
   );
 }
 
-function WindArrow({ deg, color }: { deg: number; color: string }): ReactElement {
+function WindArrow({ deg, color, size = 14 }: { deg: number; color: string; size?: number }): ReactElement {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16"
+    <svg width={size} height={size} viewBox="0 0 16 16"
       style={{ display: 'inline-block', transform: `rotate(${deg}deg)`, verticalAlign: 'middle', flexShrink: 0, marginTop: -1 }}>
       <path d="M8 2 L11.2 12 L8 10 L4.8 12 Z" fill={color} />
     </svg>
@@ -406,14 +406,6 @@ function buildNarrative(hours: WxHour[]): Narrative {
   }
 
   return { headline: `${cap(word)} ${timePhrase}`, sub: first.clearLabel ? `Clearing by ${first.clearLabel}` : '' };
-}
-
-function Label({ children, color }: { children: ReactNode; color: string }): ReactElement {
-  return (
-    <div style={{ fontSize: 9, fontFamily: MONO, textTransform: 'uppercase', letterSpacing: '0.8px', color }}>
-      {children}
-    </div>
-  );
 }
 
 type WindUnit = UserSettings['windSpeedUnit'];
@@ -603,37 +595,20 @@ export function HomeV4({
         </div>
       </div>
 
-      {/* meta strip: humidity + wind */}
-      <div style={{ display: 'flex', margin: '16px 16px 0', borderRadius: 14, overflow: 'hidden', ...theme.glass }}>
-        <div style={{ flex: 1, padding: '10px 14px', borderRight: `1px solid ${theme.divider}` }}>
-          <Label color={theme.fgDim}>Humidity</Label>
-          <div style={{ fontSize: 14, fontWeight: 500, color: theme.fgMuted, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
-            {s.humidity}%
-          </div>
-        </div>
-        <div style={{ flex: 1, padding: '10px 14px' }}>
-          <Label color={theme.fgDim}>Wind</Label>
-          <div style={{ fontSize: 14, fontWeight: 500, color: theme.fgMuted, marginTop: 3, display: 'flex', alignItems: 'center', gap: 5 }}>
-            <WindArrow deg={windDeg} color={theme.fgMuted} />
-            {windText(s.windKmh / 3.6, windSpeedUnit)}
-          </div>
-        </div>
-      </div>
-
-      {/* precip strip: chance + rate */}
-      <div style={{ display: 'flex', margin: '8px 16px 0', borderRadius: 14, overflow: 'hidden', ...theme.glass }}>
-        <div style={{ flex: 1, padding: '10px 14px', borderRight: `1px solid ${theme.divider}` }}>
-          <Label color={theme.fgDim}>Chance</Label>
-          <div style={{ fontSize: 14, fontWeight: 500, color: curMm > 0 ? theme.accentBlue : theme.fgMuted, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
-            {hours[0]?.prob ?? 0}%
-          </div>
-        </div>
-        <div style={{ flex: 1, padding: '10px 14px' }}>
-          <Label color={theme.fgDim}>Rate</Label>
-          <div style={{ fontSize: 14, fontWeight: 500, color: curMm > 0 ? theme.accentBlue : theme.fgMuted, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
-            {curMm > 0 ? precipText(curMm, precipUnit) : 'Dry'}
-          </div>
-        </div>
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: 16, margin: '16px 16px 0',
+        padding: '12px 16px', borderRadius: 14, ...theme.glass, fontSize: 15, color: theme.fgMuted,
+      }}>
+        <span style={{ fontVariantNumeric: 'tabular-nums' }}>{s.humidity}%</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <WindArrow deg={windDeg} color={theme.fgMuted} size={22} />
+          {windText(s.windKmh / 3.6, windSpeedUnit)}
+        </span>
+        {curMm > 0 && (
+          <span style={{ color: theme.accentBlue, fontVariantNumeric: 'tabular-nums' }}>
+            {precipText(curMm, precipUnit)}
+          </span>
+        )}
       </div>
       </div>
 
