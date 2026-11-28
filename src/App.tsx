@@ -80,7 +80,7 @@ export default function App({ dataLayer }: AppProps) {
               key={`${displayData.lat},${displayData.lon}`}
               className="flex-1 min-h-0 overflow-y-auto scrollbar-none relative z-10"
             >
-              <div className="relative min-h-full" style={{ background: 'var(--v4-sky, transparent)' }}>
+              <div className="relative min-h-dvh" style={{ background: 'var(--v4-sky, transparent)' }}>
                 <div id="weather-header-overlay" className="sticky top-0 z-50">
                   <WeatherHeader
                     weatherData={displayData}

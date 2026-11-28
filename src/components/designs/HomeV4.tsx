@@ -497,12 +497,12 @@ export function HomeV4({
 
   return (
     <div style={{
-      minHeight: '100%',
+      minHeight: '100dvh',
       background: theme.grad,
       fontFamily: FONT,
       color: theme.fg,
       paddingTop: 8,
-      paddingBottom: 'calc(28px + env(safe-area-inset-bottom))',
+      paddingBottom: 'calc(96px + env(safe-area-inset-bottom))',
       WebkitFontSmoothing: 'antialiased',
     }}>
       {/* hero */}
