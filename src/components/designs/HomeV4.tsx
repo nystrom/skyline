@@ -169,8 +169,8 @@ function deriveV4Theme(sky: SkyTheme): V4Theme {
       fgDim: 'rgba(7,54,66,0.42)',
       divider: 'rgba(7,54,66,0.08)',
       glass: {
-        background: 'rgba(255,255,255,0.78)',
-        border: '1px solid rgba(7,54,66,0.10)',
+        background: '#f7f1e4',
+        border: '1px solid rgba(7,54,66,0.12)',
       },
       accentBlue: '#1562a8',
       barGrad: 'linear-gradient(90deg, #1562a8, #268bd2)',
@@ -188,7 +188,7 @@ function deriveV4Theme(sky: SkyTheme): V4Theme {
     fgDim: 'rgba(255,255,255,0.38)',
     divider: 'rgba(255,255,255,0.06)',
     glass: {
-      background: 'rgba(6,12,24,0.72)',
+      background: '#121a2b',
       border: '1px solid rgba(255,255,255,0.14)',
     },
     accentBlue: '#68c8ff',
@@ -231,7 +231,7 @@ function weatherIcon(cond: WxIconType | string, size: number): ReactElement {
       inner = `<path d="M52 33 H18 C12.5 33 8 28.5 8 23 C8 17.5 12.5 13 18 13 C18.5 13 19 13.04 19.5 13.12 C21 7.9 25.8 4 31.5 4 C38.4 4 44 9.6 44 16.5 C44 17 43.97 17.5 43.9 18 C47.9 18.8 52 22.4 52 26.7 C52 30 52 33 52 33 Z" fill="rgba(80,95,130,0.24)" stroke="rgba(180,200,240,0.52)" stroke-width="${sw}" stroke-linejoin="round"/><polyline points="34,36 28,46 33,46 26,58 38,44 32,44 38,36" fill="rgba(255,210,50,0.18)" stroke="#ffd832" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>`;
       break;
     case 'snow':
-      inner = `<path d="M50 33 H18 C12.5 33 8 28.5 8 23 C8 17.5 12.5 13 18 13 C18.5 13 19 13.04 19.5 13.12 C21 7.9 25.8 4 31.5 4 C38.4 4 44 9.6 44 16.5 C44 17 43.97 17.5 43.9 18 C47.9 18.8 51 22.4 51 26.7 C51 30 50 33 50 33 Z" fill="rgba(200,230,255,0.14)" stroke="rgba(200,230,255,0.68)" stroke-width="${sw}" stroke-linejoin="round"/>`;
+      inner = `<path d="M50 30 H18 C12.5 30 8 25.5 8 20 C8 14.5 12.5 10 18 10 C18.5 10 19 10.04 19.5 10.12 C21 4.9 25.8 1 31.5 1 C38.4 1 44 6.6 44 13.5 C44 14 43.97 14.5 43.9 15 C47.9 15.8 51 19.4 51 23.7 C51 27 50 30 50 30 Z" fill="rgba(200,230,255,0.16)" stroke="rgba(220,236,255,0.8)" stroke-width="${sw}" stroke-linejoin="round"/><g stroke="rgba(230,242,255,0.95)" stroke-width="${sw * 0.7}" stroke-linecap="round"><line x1="22" y1="38" x2="22" y2="50"/><line x1="17" y1="41" x2="27" y2="47"/><line x1="27" y1="41" x2="17" y2="47"/><line x1="36" y1="40" x2="36" y2="52"/><line x1="31" y1="43" x2="41" y2="49"/><line x1="41" y1="43" x2="31" y2="49"/><line x1="48" y1="36" x2="48" y2="46"/><line x1="44" y1="38" x2="52" y2="44"/><line x1="52" y1="38" x2="44" y2="44"/></g>`;
       break;
     case 'fog':
       inner = `<g stroke="rgba(220,230,240,0.9)" stroke-width="${sw * 1.4}" stroke-linecap="round"><path d="M10 24 H40"/><path d="M18 32 H54"/><path d="M8 40 H46"/><path d="M22 48 H50"/></g>`;
