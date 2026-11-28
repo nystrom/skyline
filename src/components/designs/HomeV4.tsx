@@ -711,7 +711,7 @@ export function HomeV4({
                 {d.day}
               </div>
               <div style={{ width: 24, display: 'flex', justifyContent: 'center', flexShrink: 0 }}>
-                {weatherIcon(d.cond, 22)}
+                {weatherIcon(d.cond, 28)}
               </div>
               <div style={{ fontSize: 10.5, color: d.prob < 12 ? theme.fgDim : theme.accentBlue, fontFamily: MONO, width: 30, textAlign: 'right', flexShrink: 0 }}>
                 {d.prob >= 12 ? `${d.prob}%` : ''}
