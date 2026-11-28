@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { WeatherData, UserSettings, DataSource, WeatherWarning } from '../types';
 import { WeatherIcon } from './WeatherIcon';
-import { Settings, Info, RefreshCw, X, Check, AlertTriangle, ChevronDown } from 'lucide-react';
+import { Settings, Info, RefreshCw, X, AlertTriangle, ChevronDown } from 'lucide-react';
 import type { DesignVariant } from './designs/DesignView';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -261,49 +261,34 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
       <AnimatePresence>
         {showSettings && (
           <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
+            initial={{ y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 24, opacity: 0 }}
             transition={{ duration: 0.22 }}
-            drag="y"
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0.15, bottom: 0.15 }}
-            dragMomentum={false}
-            onDragEnd={(_, info) => {
-              if (Math.abs(info.velocity.y) > 400 || Math.abs(info.offset.y) > 60) handleCancelSettings();
-            }}
-            className="overflow-hidden mx-4 mt-2 rounded-2xl text-[color:var(--sky-fg)] border border-[color:var(--sky-border)]"
-            style={{ background: 'var(--sky-bg)' }}
+            className="fixed inset-0 z-50 flex items-end"
+            style={{ background: 'rgba(0,0,0,0.48)' }}
+            onClick={handleCancelSettings}
           >
-            <div className="p-4 space-y-3">
-              {/* Header Bar */}
-              <div className="flex items-center justify-between pb-2 border-b border-[color:var(--sky-border)]">
-                <span className="text-[10px] font-bold text-[color:var(--sky-dim)] tracking-wider uppercase">
-                  Settings
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={handleCancelSettings}
-                    className="h-11 w-11 flex items-center justify-center bg-[color:var(--sky-card)] hover:bg-[color:var(--sky-card-2)] border border-[color:var(--sky-border)] text-[color:var(--sky-muted)] hover:text-[color:var(--sky-fg)] rounded-xl transition cursor-pointer"
-                    title="Cancel changes (ESC)"
-                    aria-label="Cancel settings changes"
-                  >
-                    <X size={18} />
-                  </button>
-                  <button
-                    type="button"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={handleSaveSettings}
-                    className="h-11 w-11 flex items-center justify-center bg-sky-500 hover:bg-sky-400 text-white border border-transparent rounded-xl transition cursor-pointer"
-                    title="Save changes (Enter)"
-                    aria-label="Save settings changes"
-                  >
-                    <Check size={18} />
-                  </button>
-                </div>
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="sky-settings flex w-full max-h-[92dvh] flex-col rounded-t-3xl text-[color:var(--sky-fg)]"
+              style={{ background: 'var(--sky-bg)', paddingBottom: 'env(safe-area-inset-bottom)' }}
+            >
+            <div className="flex min-h-0 flex-1 flex-col px-5 pt-4">
+              <div className="flex items-center justify-between pb-2">
+                <span className="text-lg font-semibold">Settings</span>
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={handleCancelSettings}
+                  className="h-11 w-11 flex items-center justify-center bg-[color:var(--sky-card)] hover:bg-[color:var(--sky-card-2)] border border-[color:var(--sky-border)] text-[color:var(--sky-muted)] hover:text-[color:var(--sky-fg)] rounded-xl transition cursor-pointer"
+                  title="Cancel changes (ESC)"
+                  aria-label="Cancel settings changes"
+                >
+                  <X size={18} />
+                </button>
               </div>
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-3">
 
               <span className="text-[10px] font-bold text-[color:var(--sky-dim)] tracking-wider uppercase block pt-1">
                 Display Options
@@ -489,6 +474,20 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
                   />
                 </div>
               </div>
+              </div>
+              <div className="px-5 pb-4 pt-2">
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={handleSaveSettings}
+                  className="h-12 w-full rounded-2xl bg-sky-500 text-base font-semibold text-white cursor-pointer"
+                  title="Save changes (Enter)"
+                  aria-label="Save settings changes"
+                >
+                  Save
+                </button>
+              </div>
+            </div>
             </div>
           </motion.div>
         )}

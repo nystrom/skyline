@@ -221,6 +221,16 @@
   .animate-pulse { animation: none !important; }
 }
 
+.sky-settings .text-sm,
+.sky-settings select,
+.sky-settings button {
+  font-size: 16px;
+}
+
+.sky-settings .flex.items-center.justify-between {
+  min-height: 48px;
+}
+
 /* Wide short screens: temperature on the left, the next hours on the right. */
 @media (orientation: landscape) and (max-height: 560px) {
   .v4-page {
