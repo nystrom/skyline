@@ -116,27 +116,24 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
 
   return (
     <motion.div
-      initial={{ height: 0, opacity: 0 }}
-      animate={{ height: 'auto', opacity: 1 }}
-      exit={{ height: 0, opacity: 0 }}
+      initial={{ y: '8%' }}
+      animate={{ y: 0 }}
+      exit={{ y: '8%' }}
       transition={{ duration: 0.22 }}
-      drag="y"
-      dragConstraints={{ top: 0, bottom: 0 }}
-      dragElastic={{ top: 0.15, bottom: 0.15 }}
-      dragMomentum={false}
-      onDragEnd={(_, info) => {
-        if (Math.abs(info.velocity.y) > 400 || Math.abs(info.offset.y) > 60) onClose();
+      className="fixed inset-0 z-50 flex flex-col text-[color:var(--sky-fg)]"
+      style={{
+        background: 'var(--sky-bg)',
+        paddingTop: 'env(safe-area-inset-top)',
+        paddingBottom: 'env(safe-area-inset-bottom)',
       }}
-      className="overflow-hidden mx-4 mt-2 rounded-2xl text-[color:var(--sky-fg)] border border-[color:var(--sky-border)] shadow-xl max-h-[70dvh] flex flex-col z-30"
-      style={{ background: 'var(--sky-bg)' }}
     >
-      <div className="p-4 flex flex-col min-h-0 overflow-hidden">
+      <div className="px-4 pt-4 flex flex-col min-h-0 flex-1 overflow-hidden">
         {/* Header Bar */}
         <div className="flex items-center justify-between mb-3 shrink-0">
         <div className="flex items-center gap-2">
           <MapPin size={18} className="text-[color:var(--sky-accent)] animate-pulse" />
-          <h3 className="text-sm font-bold tracking-tight text-[color:var(--sky-fg)] uppercase sky-title">
-            Select Location
+          <h3 className="text-lg font-semibold tracking-tight text-[color:var(--sky-fg)]">
+            Locations
           </h3>
         </div>
         <button
@@ -199,7 +196,7 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
 
       {/* Search Results Area */}
       {searchInput.trim().length > 2 && (
-        <div className="mb-4 shrink-0 max-h-48 overflow-y-auto scrollbar-none space-y-1 border border-[color:var(--sky-border)] rounded-xl p-1.5 bg-[color:var(--sky-card)]">
+        <div className="mb-4 min-h-0 max-h-[45%] overflow-y-auto scrollbar-none space-y-1 border border-[color:var(--sky-border)] rounded-xl p-1.5 bg-[color:var(--sky-card)]">
           <span className="text-[10px] text-[color:var(--sky-dim)] sky-mono tracking-wider uppercase px-2 block mb-1">
             Matching locations
           </span>
