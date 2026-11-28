@@ -165,9 +165,8 @@
   padding-right: env(safe-area-inset-right);
 }
 
-/* Phone and short landscape: the document scrolls so Chrome can hide its bar,
-   and the forecast fills the screen instead of sitting in a centered frame. */
-@media (max-width: 767px), (max-height: 520px) {
+/* Phones and tablets: the sky is the page, not a card inside a frame. */
+@media (max-width: 1200px) {
   html,
   body,
   #root {
