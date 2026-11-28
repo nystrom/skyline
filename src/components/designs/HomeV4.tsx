@@ -643,8 +643,8 @@ export function HomeV4({
       </div>
       {/* hourly section header */}
       <div style={{ display: 'flex', alignItems: 'center', padding: '16px 24px 8px' }}>
-        <div style={{ fontSize: 9.5, fontFamily: MONO, textTransform: 'uppercase', letterSpacing: '1.2px', color: theme.fgDim }}>
-          Hourly · 48h
+        <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: '-0.1px', color: theme.fgMuted }}>
+          Next 48 hours
         </div>
       </div>
 
@@ -726,8 +726,8 @@ export function HomeV4({
       <div className="v4-days">
       {/* daily section header */}
       <div style={{ display: 'flex', alignItems: 'center', padding: '16px 24px 8px' }}>
-        <div style={{ fontSize: 9.5, fontFamily: MONO, textTransform: 'uppercase', letterSpacing: '1.2px', color: theme.fgDim }}>
-          {s.daily.length}-Day Forecast
+        <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: '-0.1px', color: theme.fgMuted }}>
+          {s.daily.length}-day forecast
         </div>
       </div>
 

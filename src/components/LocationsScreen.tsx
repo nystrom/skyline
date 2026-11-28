@@ -206,7 +206,7 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
       {/* Search Results Area */}
       {searchInput.trim().length > 2 && (
         <div className="mb-4 min-h-0 max-h-[45%] overflow-y-auto scrollbar-none space-y-1 border border-[color:var(--sky-border)] rounded-xl p-1.5 bg-[color:var(--sky-card)]">
-          <span className="text-[10px] text-[color:var(--sky-dim)] sky-mono tracking-wider uppercase px-2 block mb-1">
+          <span className="text-[13px] font-semibold text-[color:var(--sky-muted)] px-2 block mb-1">
             Matching locations
           </span>
           {isSearching && searchResults.length === 0 && !searchError ? (
@@ -267,7 +267,7 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
 
       {/* Saved Locations Area */}
       <div className="flex-1 flex flex-col min-h-0">
-        <span className="text-[10px] text-[color:var(--sky-dim)] sky-mono tracking-wider uppercase mb-2">
+        <span className="text-[13px] font-semibold text-[color:var(--sky-muted)] mb-2">
           Saved locations · {savedLocations.length}
         </span>
 
@@ -291,7 +291,7 @@ export const LocationsScreen: React.FC<LocationsScreenProps> = ({
                       : 'bg-[color:var(--sky-card)] border-transparent hover:border-[color:var(--sky-border)] text-[color:var(--sky-muted)] hover:text-[color:var(--sky-fg)]'
                   }`}
                 >
-                  <span className="text-xs font-bold capitalize select-none truncate pr-2">{displayLabel}</span>
+                  <span className="text-xs font-bold select-none truncate pr-2">{displayLabel}</span>
                   <div className="flex items-center gap-2 shrink-0">
                     {isCurrent && (
                       <span className="text-[8px] bg-[color:var(--sky-card-2)] text-[color:var(--sky-accent-2)] sky-mono font-black px-1.5 py-0.5 rounded leading-none">
