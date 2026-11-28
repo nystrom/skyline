@@ -277,6 +277,34 @@ function smoothPath(pts: [number, number][]): string {
 interface Narrative { headline: string; sub: string }
 interface RainSegment { startIdx: number; endIdx: number; peakMm: number; dayLabel: string; startLabel: string; clearLabel: string }
 
+function conditionWord(cond: string): string {
+  if (cond === 'fog') return 'Foggy';
+  if (cond === 'cloudy') return 'Cloudy';
+  if (cond === 'partly' || cond === 'partly-night') return 'Partly cloudy';
+  if (cond === 'snow') return 'Snowy';
+  if (cond === 'storm') return 'Stormy';
+  if (cond === 'heavy') return 'Heavy rain';
+  if (cond === 'rain' || cond === 'drizzle') return 'Rainy';
+  return 'Clear';
+}
+
+function conditionSpell(hours: WxHour[]): Narrative {
+  const window = hours.slice(0, 18);
+  const first = window[0];
+  if (!first) return { headline: 'No forecast available', sub: '' };
+  const start = conditionWord(first.cond);
+  let end = 0;
+  while (end < window.length && conditionWord(window[end].cond) === start) end += 1;
+  if (start === 'Clear') {
+    return { headline: end >= 12 ? 'Clear through the next half day' : 'Clear for the next few hours', sub: '' };
+  }
+  const until = window[end];
+  const when = until
+    ? `until ${until.dayLabel === 'Tomorrow' ? 'tomorrow ' : ''}${until.label}`
+    : 'for the next several hours';
+  return { headline: `${start} ${when}`, sub: '' };
+}
+
 function buildNarrative(hours: WxHour[]): Narrative {
   if (hours.length === 0) return { headline: 'No forecast available', sub: '' };
 
@@ -322,12 +350,7 @@ function buildNarrative(hours: WxHour[]): Narrative {
     }
   }
 
-  if (segments.length === 0) {
-    const hasTmr = hours.some((h) => h.dayLabel === 'Tomorrow');
-    return hasTmr
-      ? { headline: 'Clear for the next 2 days', sub: '' }
-      : { headline: 'Clear the rest of the day', sub: '' };
-  }
+  if (segments.length === 0) return conditionSpell(hours);
 
   const first = segments[0];
   const word = precipWord(first.peakMm);
@@ -451,12 +474,9 @@ export function HomeV4({
   const fmt = (c: number) => `${fmtTemp(c, units)}°`;
 
   const isSevere = !!s.severe;
-  const upcomingSnow = !isSevere && hours.some(h => h.cond === 'snow' && (h.mm > 0.1 || h.prob >= 15));
   const narrative: Narrative = isSevere
-    ? { headline: `⚠ ${s.severe!.title}`, sub: s.severe!.sub }
+    ? { headline: s.severe!.title, sub: s.severe!.sub }
     : buildNarrative(hours);
-  const dot: 'severe' | 'rain' | 'snow' | 'none' =
-    isSevere ? 'severe' : upcomingSnow ? 'snow' : s.precip.kind === 'rain' ? 'rain' : 'none';
   const curMm = hours[0]?.mm ?? 0;
 
   // hourly temp curve, with sunrise and moon columns in the same row
@@ -549,6 +569,20 @@ export function HomeV4({
               <span style={{ color: theme.fgDim }}>·</span>
               <span style={{ color: theme.fgDim }}>Low {fmt(s.loC)}</span>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (isSevere) onSevereTap?.();
+                else setDetail({ kind: 'summary' });
+              }}
+              style={{
+                marginTop: 10, padding: 0, border: 'none', background: 'transparent', color: theme.fg,
+                font: 'inherit', fontSize: 15, lineHeight: 1.35, textAlign: 'left', cursor: 'pointer', maxWidth: 220,
+              }}
+            >
+              {narrative.headline}
+              {narrative.sub ? <div style={{ marginTop: 4, color: theme.fgDim, fontSize: 13 }}>{narrative.sub}</div> : null}
+            </button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flexShrink: 0 }}>
             {weatherIcon(s.cond, 72)}
@@ -590,47 +624,6 @@ export function HomeV4({
             {curMm > 0 ? `${curMm.toFixed(1)} mm/h` : 'Dry'}
           </div>
         </div>
-      </div>
-
-      {/* precip / alert card — tinted by upcoming conditions */}
-      <div
-        onClick={() => {
-          if (isSevere) onSevereTap?.();
-          else setDetail({ kind: 'summary' });
-        }}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key !== 'Enter' && e.key !== ' ') return;
-          e.preventDefault();
-          if (isSevere) onSevereTap?.();
-          else setDetail({ kind: 'summary' });
-        }}
-        style={{
-          margin: '10px 16px 0', borderRadius: 16, ...theme.glass, cursor: 'pointer',
-          ...(dot === 'rain'   ? { background: 'rgba(20,65,120,0.55)',  border: '1px solid rgba(80,175,255,0.22)'  } : {}),
-          ...(dot === 'snow'   ? { background: 'rgba(10,70,140,0.5)',   border: '1px solid rgba(120,190,240,0.28)' } : {}),
-          ...(dot === 'severe' ? { background: 'rgba(75,52,5,0.72)',    border: '1px solid rgba(244,196,48,0.28)'  } : {}),
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px 6px' }}>
-          <div style={{
-            width: 9, height: 9, borderRadius: '50%', flexShrink: 0,
-            background: dot === 'severe' ? '#f4c430' : dot === 'rain' ? theme.accentBlue : dot === 'snow' ? '#a0d0f0' : theme.fgDim,
-            boxShadow: dot === 'severe' ? '0 0 6px rgba(244,196,48,0.5)' : 'none',
-          }} />
-          <div style={{ fontSize: 14.5, fontWeight: 500, color: theme.fg, flex: 1 }}>{narrative.headline}</div>
-          {isSevere && (
-            <div style={{ fontSize: 11, color: 'rgba(244,196,48,0.9)', flexShrink: 0 }}>Details ›</div>
-          )}
-        </div>
-        {narrative.sub ? (
-          <div style={{ fontSize: 12, color: theme.fgDim, padding: '0 14px 12px 33px', lineHeight: 1.45 }}>
-            {narrative.sub}
-          </div>
-        ) : (
-          <div style={{ height: 12 }} />
-        )}
       </div>
 
       {/* hourly section header */}
