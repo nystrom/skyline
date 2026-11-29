@@ -178,34 +178,12 @@ interface V4Theme {
   curveFill: string;
   lightBg: boolean;
   onSky: string;
-  onSkyMuted: string;
-  chipOffBg: string;
-  chipOffBorder: string;
-  chipOnBg: string;
-  chipOnFg: string;
   icon: IconInk;
 }
 
-function skyChrome(stops: GradStops): Pick<V4Theme, 'onSky' | 'onSkyMuted' | 'chipOffBg' | 'chipOffBorder' | 'chipOnBg' | 'chipOnFg'> {
+function skyChrome(stops: GradStops): Pick<V4Theme, 'onSky'> {
   const pale = relLuma(lerpHex(stops[0], stops[1], 0.4)) > 0.42;
-  if (pale) {
-    return {
-      onSky: '#073642',
-      onSkyMuted: 'rgba(7,54,66,0.78)',
-      chipOffBg: 'rgba(7,54,66,0.10)',
-      chipOffBorder: 'rgba(7,54,66,0.38)',
-      chipOnBg: '#073642',
-      chipOnFg: '#f6f1e6',
-    };
-  }
-  return {
-    onSky: '#ffffff',
-    onSkyMuted: 'rgba(255,255,255,0.86)',
-    chipOffBg: 'rgba(255,255,255,0.16)',
-    chipOffBorder: 'rgba(255,255,255,0.55)',
-    chipOnBg: '#ffffff',
-    chipOnFg: '#073642',
-  };
+  return { onSky: pale ? '#073642' : '#ffffff' };
 }
 
 const ICON_ON_LIGHT: IconInk = {
@@ -537,14 +515,20 @@ function precipText(mmh: number, unit: PrecipUnit): string {
   return `${mmh.toFixed(1)} mm/h`;
 }
 
+function hourDayCaption(h: WxHour): string {
+  const name = h.dayLabel === 'Today' || h.dayLabel === 'Tomorrow' ? h.dayLabel : h.dayLabel.slice(0, 3);
+  return `${name}, ${h.dateStr}`;
+}
+
 export function HomeV4({
   s, units, windSpeedUnit, precipUnit, colorScheme, showSunriseSunset, showMoonriseMoonset, warnings,
 }: HomeV4Props): ReactElement {
   const sky = applyScheme(computeSkyTheme(s.cond, s.sunriseMin, s.sunsetMin, s.nowMin), colorScheme);
   const theme = deriveV4Theme(sky);
   const [detail, setDetail] = useState<Detail | null>(null);
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const hoursRef = useRef<HTMLDivElement>(null);
+  const hours = s.hourly.slice(0, HOURLY_VISIBLE);
+  const [dayInView, setDayInView] = useState(() => (hours[0] ? hourDayCaption(hours[0]) : ''));
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -572,7 +556,6 @@ export function HomeV4({
     return () => window.removeEventListener('keydown', onKey);
   }, [detail]);
 
-  const hours = s.hourly.slice(0, HOURLY_VISIBLE);
   const fmt = (c: number) => `${fmtTemp(c, units)}°`;
 
   const isSevere = !!s.severe;
@@ -623,6 +606,32 @@ export function HomeV4({
     const t = spanMs === 0 ? 0 : (at - hours[i].at) / spanMs;
     return hourCenter(i) + (hourCenter(i + 1) - hourCenter(i)) * t;
   };
+  const hoursKey = hours.map((h) => h.at).join(',');
+  useLayoutEffect(() => {
+    const el = hoursRef.current;
+    if (!el) return;
+    const update = () => {
+      const left = el.scrollLeft;
+      const right = left + el.clientWidth;
+      const seen: string[] = [];
+      for (let i = 0; i < hours.length; i++) {
+        const x0 = hourLeft(i);
+        const x1 = x0 + HOUR_W;
+        if (x1 <= left + 4 || x0 >= right - 4) continue;
+        const caption = hourDayCaption(hours[i]);
+        if (seen[seen.length - 1] !== caption) seen.push(caption);
+      }
+      if (seen.length > 0) setDayInView(seen.join(' · '));
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('scroll', update);
+      ro.disconnect();
+    };
+  }, [hoursKey]);
   const pts: [number, number][] = hours.map((hour, i) => [hourCenter(i), mapY(hour.t)]);
   const trackW = Math.max(hourLeft(Math.max(hours.length - 1, 0)) + HOUR_W + 20, 1);
   const lp = smoothPath(pts);
@@ -703,34 +712,6 @@ export function HomeV4({
       </div>
 
       <div className="v4-hours">
-      <div className="scrollbar-none" style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '12px 16px 0' }}>
-        {s.daily.slice(0, 16).map((d) => {
-          const on = (selectedDate ?? s.daily[0]?.dateLabel) === d.dateLabel;
-          return (
-            <button
-              key={d.dateLabel}
-              type="button"
-              onClick={() => {
-                setSelectedDate(d.dateLabel);
-                const hourIndex = hours.findIndex((h) => h.dateStr === d.dateLabel);
-                if (hourIndex >= 0) {
-                  hoursRef.current?.scrollTo({ left: Math.max(0, hourLeft(hourIndex) - 12), behavior: 'smooth' });
-                }
-              }}
-              style={{
-                flex: '0 0 auto', borderRadius: 999, minHeight: 40, padding: '8px 14px',
-                background: on ? theme.chipOnBg : theme.chipOffBg,
-                color: on ? theme.chipOnFg : theme.onSky,
-                border: on ? '1.5px solid transparent' : `1.5px solid ${theme.chipOffBorder}`,
-                font: 'inherit', fontSize: 14, fontWeight: on ? 700 : 600, cursor: 'pointer',
-              }}
-            >
-              {d.day} {d.dateNum}
-            </button>
-          );
-        })}
-      </div>
-      {/* hourly section header */}
       <div style={{ display: 'flex', alignItems: 'center', padding: '16px 24px 8px' }}>
         <div style={{ fontSize: 14, fontWeight: 650, letterSpacing: '-0.1px', color: theme.onSky }}>
           Next 48 hours
@@ -739,6 +720,9 @@ export function HomeV4({
 
       {/* hourly card with temp curve */}
       <div style={{ margin: '0 16px', borderRadius: 14, overflow: 'hidden', ...theme.glass }}>
+        <div style={{ padding: '10px 14px 8px', fontSize: 14, fontWeight: 650, letterSpacing: '-0.1px', color: theme.fg }}>
+          {dayInView}
+        </div>
         <div style={{ position: 'relative' }}>
         <div ref={hoursRef} className="scrollbar-none" style={{ overflowX: 'auto', overflowY: 'hidden' }}>
           <div style={{ position: 'relative', width: trackW, height: TRACK_H }}>
