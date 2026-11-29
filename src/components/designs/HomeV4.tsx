@@ -745,7 +745,7 @@ export function HomeV4({
                 background: 'transparent', border: 'none', color: 'inherit', font: 'inherit', cursor: 'pointer', padding: 0,
               }}>
                 <div style={{ fontSize: 12, color: i === 0 ? theme.fg : theme.fgMuted, fontWeight: i === 0 ? 700 : 600, fontFamily: MONO }}>
-                  {i === 0 ? 'Now' : h.label}
+                  {i === 0 ? s.nowLabel : h.label}
                 </div>
                 <div style={{ marginTop: 28 }}>{weatherIcon(h.cond, 28, theme.icon)}</div>
                 <div style={{ fontSize: 16, fontWeight: 650, color: theme.fg, marginTop: 4 }}>{fmt(h.t)}</div>
