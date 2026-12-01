@@ -265,6 +265,12 @@ function isNightAt(at: number, rises: number[], sets: number[]): boolean {
   return nextRise < nextSet;
 }
 
+function hourFloor(at: number, timeZone?: string): number {
+  const date = new Date(at);
+  const minute = zonedMinutes(date, timeZone) % 60;
+  return at - minute * 60_000 - date.getSeconds() * 1000 - date.getMilliseconds();
+}
+
 function hourlyFromEvents(
   events: WeatherTimelineEvent[],
   limit: number,
@@ -294,6 +300,50 @@ function hourlyFromEvents(
   });
 }
 
+/** One column per clock hour from the current hour. */
+function hourlyStrip(
+  events: WeatherTimelineEvent[],
+  count: number,
+  now: Date,
+  clockFormat: '12h' | '24h',
+  timeZone: string | undefined,
+  rises: number[],
+  sets: number[],
+): WxHour[] {
+  const start = hourFloor(now.getTime(), timeZone);
+  const future = events.filter((event) => hourFloor(event.time.getTime(), timeZone) >= start);
+  if (future.length < 3) {
+    return hourlyFromEvents(future.length > 0 ? future : events, count, clockFormat, timeZone, rises, sets);
+  }
+
+  const byHour = new Map<number, WeatherTimelineEvent>();
+  for (const event of events) {
+    const key = hourFloor(event.time.getTime(), timeZone);
+    if (!byHour.has(key)) byHour.set(key, event);
+  }
+  const keys = [...byHour.keys()].sort((a, b) => a - b);
+  const atHour = (at: number): WeatherTimelineEvent | undefined => {
+    const exact = byHour.get(at);
+    if (exact) return exact;
+    let earlier: number | undefined;
+    for (const key of keys) {
+      if (key <= at) earlier = key;
+      else break;
+    }
+    if (earlier != null) return byHour.get(earlier);
+    const later = keys.find((key) => key > at);
+    return later == null ? undefined : byHour.get(later);
+  };
+
+  const chosen: WeatherTimelineEvent[] = [];
+  for (let i = 0; i < count; i++) {
+    const at = start + i * 3_600_000;
+    const event = atHour(at);
+    if (event) chosen.push({ ...event, time: new Date(at) });
+  }
+  return hourlyFromEvents(chosen, count, clockFormat, timeZone, rises, sets);
+}
+
 function dailyFromForecasts(daily: DailyForecast[]): WxDayForecast[] {
   return daily.map((d) => ({
     day: d.dayName.slice(0, 3),
@@ -315,21 +365,17 @@ export function adaptWeatherData(
   const timeZone = data.timeZone;
   const isNight = now.getHours() >= 21 || now.getHours() < 6;
   const todayEvents = data.daily[0]?.timelineEvents ?? [];
-  const currentHourStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), 0, 0, 0);
+  const hourStart = hourFloor(now.getTime(), timeZone);
 
   const multiDayEvents = data.daily.flatMap((d) => d.timelineEvents);
   const allHourlyEvents = multiDayEvents.filter((e) => e.type === 'hourly_status' || e.type === 'now');
-  const futureEvents = allHourlyEvents.filter((e) => e.time >= currentHourStart);
-  // If fewer than 3 future events, the data may be stale; show all available hourly events instead.
-  const currentAndFutureEvents = futureEvents.length >= 3 ? futureEvents : allHourlyEvents;
-
   const rises = multiDayEvents.flatMap((e) => e.type === 'sunrise' ? [e.time.getTime()] : []);
   const sets = multiDayEvents.flatMap((e) => e.type === 'sunset' ? [e.time.getTime()] : []);
-  const hourly = hourlyFromEvents(currentAndFutureEvents, 48, clockFormat, timeZone, rises, sets);
+  const hourly = hourlyStrip(allHourlyEvents, 48, now, clockFormat, timeZone, rises, sets);
   const daily = dailyFromForecasts(data.daily);
   const severe = buildSevere(data.current.warnings);
   const precipEvents = todayEvents.filter(
-    (e) => (e.type === 'hourly_status' || e.type === 'now') && e.time >= currentHourStart
+    (e) => (e.type === 'hourly_status' || e.type === 'now') && e.time.getTime() >= hourStart
   );
   const precip = buildPrecip(precipEvents, hourly.slice(0, 12), clockFormat, timeZone);
 
