@@ -28,6 +28,31 @@ async function acquireRateLimitSlot(serviceKey: string, maxRequestsPerMinute = 1
   }
 }
 
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(signal.reason);
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(finish, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    function finish() {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/** Retry a short burst. A daily cap sends Retry-After in hours, so leave that response alone. */
+function burstRetryMs(res: Response): number | null {
+  if (res.status !== 429 && res.status !== 503) return null;
+  const header = Number(res.headers.get('retry-after'));
+  if (!Number.isFinite(header)) return 500;
+  if (header > 2) return null;
+  return Math.max(250, header * 1000);
+}
+
 export async function fetchWithRateLimit(
   serviceKey: string,
   url: string,
@@ -35,7 +60,14 @@ export async function fetchWithRateLimit(
   maxRequestsPerMinute = 100
 ): Promise<Response> {
   await acquireRateLimitSlot(serviceKey, maxRequestsPerMinute);
-  return timedFetch(url, options, WEATHER_TIMEOUT_MS);
+  let res = await timedFetch(url, options, WEATHER_TIMEOUT_MS);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const delay = burstRetryMs(res);
+    if (delay == null) break;
+    await pause(delay, options?.signal ?? undefined);
+    res = await timedFetch(url, options, WEATHER_TIMEOUT_MS);
+  }
+  return res;
 }
 
 export function timedFetch(url: string, options?: RequestInit, ms = WEATHER_TIMEOUT_MS): Promise<Response> {

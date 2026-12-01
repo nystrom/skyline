@@ -272,8 +272,10 @@ function weatherIcon(cond: WxIconType | string, size: number, ink: IconInk): Rea
       inner = `<path d="M38 12 C26 14 18 23 18 34 C18 46 28 55 40 54 C48 53 54 48 56 41 C50 44 42 43 37 38 C30 32 29 22 34 15 C35.5 13 36.8 12.3 38 12 Z" fill="${ink.moonFill}" stroke="${ink.moon}" stroke-width="${sw}" stroke-linejoin="round"/><circle cx="48" cy="16" r="1.8" fill="${ink.moon}"/><circle cx="54" cy="22" r="1.2" fill="${ink.moon}"/><circle cx="44" cy="8" r="1.4" fill="${ink.moon}"/>`;
       break;
     case 'partly':
-    case 'partly-night':
       inner = `<circle cx="25" cy="23" r="10" fill="${ink.sunFill}" stroke="${ink.sun}" stroke-width="${sw}"/><g stroke="${ink.sun}" stroke-width="${sw * 0.85}" stroke-linecap="round"><line x1="25" y1="7" x2="25" y2="12"/><line x1="10" y1="23" x2="15" y2="23"/><line x1="13.5" y1="11.5" x2="16.7" y2="14.7"/><line x1="36.5" y1="11.5" x2="33.3" y2="14.7"/></g>${cloud('M52 50 H22 C16.5 50 12 45.5 12 40 C12 34.5 16.5 30 22 30 C22.5 30 23 30.05 23.5 30.1 C24.5 25.5 28.6 22 33.5 22 C39.3 22 44 26.7 44 32.5 C44 32.9 44 33.3 43.95 33.7 C47.4 34.2 50 37.1 50 40.6 C50 46 52 50 52 50 Z')}`;
+      break;
+    case 'partly-night':
+      inner = `<path d="M30 8 C21 10 15 17 15 25 C15 34 22 41 31 40 C37 39.4 42 35 43.5 29.5 C38.5 32 32.5 31 28.2 26.8 C23 22.2 22.6 15 26.2 11.2 C27.4 9.6 28.6 8.6 30 8 Z" fill="${ink.moonFill}" stroke="${ink.moon}" stroke-width="${sw}" stroke-linejoin="round"/><circle cx="46" cy="12" r="1.5" fill="${ink.moon}"/>${cloud('M52 50 H22 C16.5 50 12 45.5 12 40 C12 34.5 16.5 30 22 30 C22.5 30 23 30.05 23.5 30.1 C24.5 25.5 28.6 22 33.5 22 C39.3 22 44 26.7 44 32.5 C44 32.9 44 33.3 43.95 33.7 C47.4 34.2 50 37.1 50 40.6 C50 46 52 50 52 50 Z')}`;
       break;
     case 'cloudy':
       inner = cloud('M54 44 H18 C11.4 44 6 38.6 6 32 C6 25.4 11.4 20 18 20 C18.6 20 19.2 20.06 19.8 20.15 C21.5 14.4 26.8 10 33 10 C40.7 10 47 16.3 47 24 C47 24.6 46.97 25.2 46.9 25.8 C51.4 26.7 55 30.7 55 35.5 C55 40.2 54 44 54 44 Z');
@@ -306,22 +308,75 @@ function weatherIcon(cond: WxIconType | string, size: number, ink: IconInk): Rea
   );
 }
 
-function astroGlyph(kind: WxMarker['kind'], color: string): ReactElement {
-  const moon = kind === 'moonrise' || kind === 'moonset';
-  if (moon) {
+function moonPhaseName(phase: number): string {
+  const p = ((phase % 1) + 1) % 1;
+  if (p < 0.03 || p > 0.97) return 'New moon';
+  if (p < 0.22) return 'Waxing crescent';
+  if (p < 0.28) return 'First quarter';
+  if (p < 0.47) return 'Waxing gibbous';
+  if (p < 0.53) return 'Full moon';
+  if (p < 0.72) return 'Waning gibbous';
+  if (p < 0.78) return 'Last quarter';
+  return 'Waning crescent';
+}
+
+/** Lit portion of a northern-hemisphere phase diagram. Null is a new moon. */
+function moonLitPath(phase: number, cx: number, cy: number, r: number): string | null {
+  const p = ((phase % 1) + 1) % 1;
+  if (p < 0.02 || p > 0.98) return null;
+  const n = (v: number) => v.toFixed(2);
+  if (p > 0.48 && p < 0.52) {
+    return `M ${n(cx - r)} ${n(cy)} a ${n(r)} ${n(r)} 0 1 0 ${n(r * 2)} 0 a ${n(r)} ${n(r)} 0 1 0 ${n(-r * 2)} 0`;
+  }
+  const waxing = p <= 0.5;
+  const crescent = p < 0.25 || p > 0.75;
+  const rx = Math.max(Math.abs(Math.cos(p * Math.PI * 2)) * r, 0.04);
+  const limb = waxing ? 1 : 0;
+  const term = waxing === crescent ? 0 : 1;
+  return `M ${n(cx)} ${n(cy - r)} A ${n(r)} ${n(r)} 0 0 ${limb} ${n(cx)} ${n(cy + r)} A ${n(rx)} ${n(r)} 0 0 ${term} ${n(cx)} ${n(cy - r)} Z`;
+}
+
+const RISE_CHEVRON = 'M4.6 15.1 8 12.4 11.4 15.1';
+const SET_CHEVRON = 'M4.6 12.4 8 15.1 11.4 12.4';
+
+function directionChevron(setting: boolean, color: string): ReactElement {
+  return (
+    <path
+      d={setting ? SET_CHEVRON : RISE_CHEVRON}
+      fill="none"
+      stroke={color}
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  );
+}
+
+function astroGlyph(kind: WxMarker['kind'], color: string, moonPhase = 0, southern = false): ReactElement {
+  const setting = kind === 'moonset' || kind === 'sunset';
+  if (kind === 'moonrise' || kind === 'moonset') {
+    const cx = 8;
+    const cy = 5.5;
+    const r = 4.15;
+    const lit = moonLitPath(moonPhase, cx, cy, r);
     return (
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-        <path d="M10.2 2.1A5.6 5.6 0 1 0 14 10.4 4.3 4.3 0 0 1 10.2 2.1Z" fill={color} />
+        <g transform={southern ? 'translate(16 0) scale(-1 1)' : undefined}>
+          <circle cx={cx} cy={cy} r={r} fill={color} opacity={0.2} />
+          <circle cx={cx} cy={cy} r={r} fill="none" stroke={color} strokeWidth="1.1" />
+          {lit && <path d={lit} fill={color} />}
+        </g>
+        {directionChevron(setting, color)}
       </svg>
     );
   }
-  const setting = kind === 'sunset';
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
-      <circle cx="8" cy={setting ? 8.5 : 7} r="3" fill={color} />
+      <circle cx="8" cy="6.2" r="2.7" fill={color} />
       {setting
-        ? <path d="M2.2 12.8h11.6" stroke={color} strokeWidth="1.3" strokeLinecap="round" />
-        : <g stroke={color} strokeWidth="1.3" strokeLinecap="round"><path d="M8 1.2v1.8M3.4 3.4l1.3 1.3M12.6 3.4 11.3 4.7M1.4 7.4h1.8M12.8 7.4h1.8" /></g>}
+        ? null
+        : <g stroke={color} strokeWidth="1.3" strokeLinecap="round"><path d="M8 1.1v1.5M3.6 2.8l1.1 1.1M12.4 2.8 11.3 3.9M1.5 6.2h1.6M12.9 6.2h1.6" /></g>}
+      {directionChevron(setting, color)}
     </svg>
   );
 }
@@ -498,6 +553,61 @@ export interface HomeV4Props {
   showSunriseSunset: boolean;
   showMoonriseMoonset: boolean;
   warnings: WeatherWarning[];
+  original?: WxScenario | null;
+}
+
+type ForecastSource = 'corrected' | 'original';
+
+function ForecastToggle({
+  source,
+  onChange,
+  onSky,
+}: {
+  source: ForecastSource;
+  onChange: (source: ForecastSource) => void;
+  onSky: string;
+}): ReactElement {
+  const pale = onSky !== '#ffffff';
+  const items: { id: ForecastSource; label: string }[] = [
+    { id: 'corrected', label: 'Corrected' },
+    { id: 'original', label: 'Original' },
+  ];
+  return (
+    <div
+      role="group"
+      aria-label="Forecast"
+      style={{
+        display: 'flex',
+        borderRadius: 9,
+        overflow: 'hidden',
+        background: pale ? 'rgba(255,255,255,0.62)' : 'rgba(0,0,0,0.32)',
+      }}
+    >
+      {items.map((item) => {
+        const selected = source === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onChange(item.id)}
+            style={{
+              border: 'none',
+              cursor: 'pointer',
+              font: 'inherit',
+              padding: '5px 10px',
+              fontSize: 12,
+              fontWeight: 650,
+              background: selected ? (pale ? '#073642' : 'rgba(255,255,255,0.92)') : 'transparent',
+              color: selected ? (pale ? '#f7f1e4' : '#121a2b') : onSky,
+            }}
+          >
+            {item.label}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 type Detail =
@@ -521,13 +631,15 @@ function hourDayCaption(h: WxHour): string {
 }
 
 export function HomeV4({
-  s, units, windSpeedUnit, precipUnit, colorScheme, showSunriseSunset, showMoonriseMoonset, warnings,
+  s, units, windSpeedUnit, precipUnit, colorScheme, showSunriseSunset, showMoonriseMoonset, warnings, original = null,
 }: HomeV4Props): ReactElement {
   const sky = applyScheme(computeSkyTheme(s.cond, s.sunriseMin, s.sunsetMin, s.nowMin), colorScheme);
   const theme = deriveV4Theme(sky);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [source, setSource] = useState<ForecastSource>('corrected');
+  const view = source === 'original' && original ? original : s;
   const hoursRef = useRef<HTMLDivElement>(null);
-  const hours = s.hourly.slice(0, HOURLY_VISIBLE);
+  const hours = view.hourly.slice(0, HOURLY_VISIBLE);
   const [dayInView, setDayInView] = useState(() => (hours[0] ? hourDayCaption(hours[0]) : ''));
 
   useLayoutEffect(() => {
@@ -569,14 +681,14 @@ export function HomeV4({
   const GAP = 6;
   const SVG_H = 48;
   const TRACK_H = 156;
-  const temps = hours.map((h) => h.t);
+  const temps = hours.map((hour) => hour.t);
   const tMin = Math.min(...temps) - 1;
   const tMax = Math.max(...temps) + 1;
   const mapY = (t: number) => 6 + ((tMax - t) / (tMax - tMin || 1)) * (SVG_H - 12);
 
   // 7-day range geometry
-  const allHi = s.daily.map((d) => d.hiC);
-  const allLo = s.daily.map((d) => d.loC);
+  const allHi = view.daily.map((d) => d.hiC);
+  const allLo = view.daily.map((d) => d.loC);
   const gLo = Math.min(...allLo) - 2;
   const gHi = Math.max(...allHi) + 2;
   const span = gHi - gLo;
@@ -632,13 +744,18 @@ export function HomeV4({
       ro.disconnect();
     };
   }, [hoursKey]);
-  const pts: [number, number][] = hours.map((hour, i) => [hourCenter(i), mapY(hour.t)]);
   const trackW = Math.max(hourLeft(Math.max(hours.length - 1, 0)) + HOUR_W + 20, 1);
-  const lp = smoothPath(pts);
-  const fp = pts.length > 0
-    ? `${lp} L ${pts[pts.length - 1][0]} ${SVG_H} L ${pts[0][0]} ${SVG_H} Z`
+  const tempPath = smoothPath(hours.map((hour, i) => [hourCenter(i), mapY(hour.t)]));
+  const fillPath = hours.length > 0
+    ? `${tempPath} L ${hourCenter(hours.length - 1)} ${SVG_H} L ${hourCenter(0)} ${SVG_H} Z`
     : '';
 
+  const detailHour = detail?.kind === 'hour'
+    ? hours.find((hour) => hour.at === detail.hour.at) ?? detail.hour
+    : null;
+  const detailDay = detail?.kind === 'day'
+    ? view.daily.find((day) => day.day === detail.day.day && day.dateNum === detail.day.dateNum) ?? detail.day
+    : null;
   const sheetBg = theme.lightBg ? '#f6f1e6' : '#121a2b';
   const sheetFg = theme.lightBg ? '#073642' : '#e7f0ff';
   const sheetMuted = theme.lightBg ? 'rgba(7,54,66,0.72)' : 'rgba(231,240,255,0.78)';
@@ -669,9 +786,9 @@ export function HomeV4({
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, fontSize: 13, fontFamily: MONO }}>
-              <span style={{ color: theme.fgMuted }}>High {fmt(s.hiC)}</span>
+              <span style={{ color: theme.fgMuted }}>High {fmt(view.hiC)}</span>
               <span style={{ color: theme.fgDim }}>·</span>
-              <span style={{ color: theme.fgMuted }}>Low {fmt(s.loC)}</span>
+              <span style={{ color: theme.fgMuted }}>Low {fmt(view.loC)}</span>
             </div>
             <button
               type="button"
@@ -712,10 +829,11 @@ export function HomeV4({
       </div>
 
       <div className="v4-hours">
-      <div style={{ display: 'flex', alignItems: 'center', padding: '16px 24px 8px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '16px 24px 8px' }}>
         <div style={{ fontSize: 14, fontWeight: 650, letterSpacing: '-0.1px', color: theme.onSky }}>
           Next 48 hours
         </div>
+        {original && <ForecastToggle source={view === original ? 'original' : 'corrected'} onChange={setSource} onSky={theme.onSky} />}
       </div>
 
       {/* hourly card with temp curve */}
@@ -736,8 +854,8 @@ export function HomeV4({
                   <stop offset="100%" stopColor={theme.curveFill} stopOpacity={0.04} />
                 </linearGradient>
               </defs>
-              <path d={fp} fill="url(#v4sg)" />
-              <path d={lp} fill="none" stroke={theme.curveColor} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+              <path d={fillPath} fill="url(#v4sg)" />
+              <path d={tempPath} fill="none" stroke={theme.curveColor} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             {hours.map((h, i) => (
               <button key={`h-${i}`} type="button" onClick={() => setDetail({ kind: 'hour', hour: h })} style={{
@@ -761,22 +879,29 @@ export function HomeV4({
                 ? (theme.lightBg ? '#9a6000' : '#ffd166')
                 : m.kind === 'sunset'
                   ? (theme.lightBg ? '#884000' : '#f4a62a')
-                  : (theme.lightBg ? '#3a4a88' : '#c9d6ff');
+                  : m.kind === 'moonrise'
+                    ? (theme.lightBg ? '#1d4f91' : '#d5e4ff')
+                    : (theme.lightBg ? '#6d28d9' : '#e4c6ff');
               const name = m.kind === 'sunrise' ? 'Sunrise' : m.kind === 'sunset' ? 'Sunset' : m.kind === 'moonrise' ? 'Moonrise' : 'Moonset';
+              const phaseLabel = m.moonPhase == null ? '' : `, ${moonPhaseName(m.moonPhase)}`;
+              const moonset = m.kind === 'moonset';
               return (
-                <div key={`${m.kind}-${m.at}`} aria-label={`${name} ${m.label}`} style={{
+                <div key={`${m.kind}-${m.at}`} aria-label={`${name} ${m.label}${phaseLabel}`} style={{
                   position: 'absolute', left: x, top: 0, bottom: 0, width: 0, pointerEvents: 'none', color, zIndex: 2,
                 }}>
                   <div style={{
                     position: 'absolute', left: 0, top: 36, bottom: 4, width: 2,
-                    transform: 'translateX(-1px)', background: color, borderRadius: 1,
+                    transform: 'translateX(-1px)', borderRadius: 1,
+                    background: moonset
+                      ? `repeating-linear-gradient(to bottom, ${color} 0 5px, transparent 5px 9px)`
+                      : color,
                   }} />
                   <div style={{
                     position: 'absolute', left: 0, top: 0, transform: 'translateX(-50%)',
                     display: 'flex', flexDirection: 'column', alignItems: 'center',
                     background: theme.glass.background, borderRadius: 8, padding: '1px 3px 2px',
                   }}>
-                    {astroGlyph(m.kind, color)}
+                    {astroGlyph(m.kind, color, m.moonPhase ?? 0, m.southern ?? false)}
                     <div style={{ fontSize: 10, fontFamily: MONO, fontWeight: 650, lineHeight: 1.1 }}>{m.label}</div>
                   </div>
                 </div>
@@ -796,13 +921,13 @@ export function HomeV4({
       {/* daily section header */}
       <div style={{ display: 'flex', alignItems: 'center', padding: '16px 24px 8px' }}>
         <div style={{ fontSize: 14, fontWeight: 650, letterSpacing: '-0.1px', color: theme.onSky }}>
-          {s.daily.length}-day forecast
+          {view.daily.length}-day forecast
         </div>
       </div>
 
       {/* daily card */}
       <div style={{ margin: '0 16px 8px', borderRadius: 14, overflow: 'hidden', ...theme.glass }}>
-        {s.daily.slice(0, 16).map((d, i, arr) => {
+        {view.daily.slice(0, 16).map((d, i, arr) => {
           const lp2 = ((d.loC - gLo) / span * 100).toFixed(1);
           const wp2 = ((d.hiC - d.loC) / span * 100).toFixed(1);
           return (
@@ -860,7 +985,7 @@ export function HomeV4({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <div style={{ fontSize: 18, fontWeight: 650, letterSpacing: '-0.3px' }}>
-                {detail.kind === 'summary' ? 'Forecast' : detail.kind === 'hour' ? (detail.hour.label || 'Now') : `${detail.day.day} ${detail.day.dateLabel}`}
+                {detail.kind === 'summary' ? 'Forecast' : detail.kind === 'hour' ? (detailHour?.label || 'Now') : `${detailDay?.day ?? ''} ${detailDay?.dateLabel ?? ''}`}
               </div>
               <button
                 type="button"
@@ -901,28 +1026,28 @@ export function HomeV4({
                 )}
               </div>
             )}
-            {detail.kind === 'hour' && (
+            {detail.kind === 'hour' && detailHour && (
               <div style={{ display: 'flex', gap: 14, alignItems: 'center', paddingBottom: 10 }}>
-                {weatherIcon(detail.hour.cond, 48, theme.icon)}
+                {weatherIcon(detailHour.cond, 48, theme.icon)}
                 <div>
-                  <div style={{ fontSize: 16 }}>{COND_LABEL[detail.hour.cond] ?? detail.hour.cond}</div>
-                  <div style={{ marginTop: 4, fontSize: 22, fontWeight: 650 }}>{fmt(detail.hour.t)}</div>
+                  <div style={{ fontSize: 16 }}>{COND_LABEL[detailHour.cond] ?? detailHour.cond}</div>
+                  <div style={{ marginTop: 4, fontSize: 22, fontWeight: 650 }}>{fmt(detailHour.t)}</div>
                   <div style={{ marginTop: 4, color: sheetMuted, fontSize: 14 }}>
-                    {detail.hour.prob}% chance · {detail.hour.mm > 0 ? precipText(detail.hour.mm, precipUnit) : 'Dry'} · {windText(detail.hour.windMs, windSpeedUnit)}
+                    {detailHour.prob}% chance · {detailHour.mm > 0 ? precipText(detailHour.mm, precipUnit) : 'Dry'} · {windText(detailHour.windMs, windSpeedUnit)}
                   </div>
                 </div>
               </div>
             )}
-            {detail.kind === 'day' && (
+            {detail.kind === 'day' && detailDay && (
               <div style={{ display: 'flex', gap: 14, alignItems: 'center', paddingBottom: 10 }}>
-                {weatherIcon(detail.day.cond, 48, theme.icon)}
+                {weatherIcon(detailDay.cond, 48, theme.icon)}
                 <div>
-                  <div style={{ fontSize: 16 }}>{detail.day.note || COND_LABEL[detail.day.cond] || detail.day.cond}</div>
+                  <div style={{ fontSize: 16 }}>{detailDay.note || COND_LABEL[detailDay.cond] || detailDay.cond}</div>
                   <div style={{ marginTop: 4, fontSize: 18 }}>
-                    High {fmt(detail.day.hiC)} · Low {fmt(detail.day.loC)}
+                    High {fmt(detailDay.hiC)} · Low {fmt(detailDay.loC)}
                   </div>
                   <div style={{ marginTop: 4, color: sheetMuted, fontSize: 14 }}>
-                    {detail.day.prob}% chance of precipitation
+                    {detailDay.prob}% chance of precipitation
                   </div>
                 </div>
               </div>

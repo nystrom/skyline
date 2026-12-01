@@ -71,6 +71,10 @@ export interface WxMarker {
   label: string;
   at: number;
   dateLabel: string;
+  /** SunCalc phase at `at`. 0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter. */
+  moonPhase?: number;
+  /** Southern hemisphere: the bright limb is mirrored from the northern diagram. */
+  southern?: boolean;
 }
 
 export interface WxScenario {

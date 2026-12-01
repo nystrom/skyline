@@ -185,6 +185,7 @@ export async function fetchOpenMeteoRawBundle(
   }
 ): Promise<ProviderRawBundle> {
   const { lat, lon } = location;
+  const extensionPromise = fetchExtensionDays(lat, lon, options.rateLimitKey);
   let primaryData: Record<string, unknown> | null = null;
   let lastError = '';
 
@@ -215,10 +216,10 @@ export async function fetchOpenMeteoRawBundle(
     throw new Error(`${options.errorLabel} fetch failed. Details: ${lastError}`);
   }
 
-  const extensionDays = await fetchExtensionDays(lat, lon, options.rateLimitKey);
+  const extensionDays = await extensionPromise;
   const tz = (primaryData as { timezone?: string })?.timezone;
   const offsetSec = (primaryData as { utc_offset_seconds?: number })?.utc_offset_seconds;
-  return parseOpenMeteoRawBundle(
+  const bundle = parseOpenMeteoRawBundle(
     primaryData as {
       current: Record<string, number>;
       hourly: Record<string, Array<number | null>>;
@@ -230,6 +231,7 @@ export async function fetchOpenMeteoRawBundle(
     tz,
     typeof offsetSec === 'number' ? offsetSec / 60 : undefined
   );
+  return bundle;
 }
 
 export async function fetchOpenMeteoForecast(

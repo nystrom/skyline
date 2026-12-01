@@ -84,6 +84,8 @@ export interface WeatherData {
   forecastDayCount?: number;
   /** Days with enough observed (non-interpolated) hourly data from the chosen provider. */
   realForecastDayCount?: number;
+  /** Provider forecast before the Swiss correction. Absent outside Switzerland. */
+  official?: WeatherData;
 }
 
 export type WeatherProvider = 'auto' | 'openweather' | 'meteoswiss' | 'nws' | 'arpae';

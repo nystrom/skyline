@@ -525,6 +525,7 @@ export function mergeOpenMeteoHourlyRaw(
       precipProb: hourly.precipitation_probability?.[i] ?? null,
       precipAccum: hourly.precipitation?.[i] ?? null,
       humidity: hourly.relative_humidity_2m?.[i] ?? null,
+      cloudCover: hourly.cloud_cover?.[i] ?? null,
     };
   });
 }

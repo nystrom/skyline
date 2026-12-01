@@ -33,7 +33,7 @@ interface AppProps {
 }
 
 export default function App({ dataLayer }: AppProps) {
-  const { settings, weatherData, dataSource, isLoading } = useWeatherData(dataLayer);
+  const { settings, weatherData, dataSource, isLoading, errorMsg } = useWeatherData(dataLayer);
   const [selectedWarnings, setSelectedWarnings] = useState<WeatherWarning[] | null>(null);
   const [colorScheme, setColorScheme] = useState<EffectiveTheme>(() => resolveEffectiveTheme(settings.theme));
   const updateSettings = (changes: Partial<UserSettings>) => dataLayer.updateSettings(changes);
@@ -113,6 +113,9 @@ export default function App({ dataLayer }: AppProps) {
                   Skyline
                 </span>
               </div>
+              {errorMsg && (
+                <p className="mt-4 max-w-xs text-sm text-[color:var(--sky-muted)]">{errorMsg}</p>
+              )}
             </div>
           )}
 

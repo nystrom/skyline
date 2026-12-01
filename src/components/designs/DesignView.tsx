@@ -24,6 +24,7 @@ export function DesignView({ weatherData, settings, design, colorScheme }: Props
   }, []);
 
   const s = adaptWeatherData(weatherData, settings.clockFormat);
+  const original = weatherData.official ? adaptWeatherData(weatherData.official, settings.clockFormat) : null;
   const units = settings.tempUnit;
   const precipUnit = settings.precipUnit ?? 'mm/h';
   const windSpeedUnit = settings.windSpeedUnit ?? 'm/s';
@@ -46,6 +47,7 @@ export function DesignView({ weatherData, settings, design, colorScheme }: Props
           showSunriseSunset={settings.showSunriseSunset}
           showMoonriseMoonset={settings.showMoonriseMoonset}
           warnings={weatherData.current.warnings ?? []}
+          original={original}
         />
       );
   }

@@ -55,6 +55,7 @@ export interface RawHourlySlot {
   precipProb: number | null;
   precipAccum: number | null;
   humidity: number | null;
+  cloudCover?: number | null;
 }
 
 export interface WeatherLocationInput {
@@ -72,6 +73,12 @@ export interface ProviderRawBundle {
   timeZone?: string;
   timeZoneOffsetMinutes?: number;
   warnings?: WeatherWarning[];
+  /** Provider hours and days from before the Swiss correction. */
+  official?: {
+    rawHourly: RawHourlySlot[];
+    dailyPoints: StandardDailyPoint[];
+    current: WeatherData['current'];
+  };
 }
 
 export interface ForecastBuildInput {

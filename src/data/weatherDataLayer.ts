@@ -197,7 +197,17 @@ export function createWeatherDataLayer(options: WeatherDataLayerOptions = {}): W
           if (!settings.city) throw new Error('No location set. Tap the location name to search.');
           location = geocodedToSaved(await geocodeLocation(settings.city, settings.apiKey, controller.signal));
         }
-        const result = await fetchWeatherForLocation(location, settings, controller.signal);
+        const result = await fetchWeatherForLocation(location, settings, controller.signal, (preview) => {
+          if (controller.signal.aborted) return;
+          lastLiveData = preview.data;
+          emit({
+            weatherData: preview.data,
+            dataSource: 'live',
+            fetchWarnings: preview.warnings,
+            errorMsg: null,
+            isLoading: false,
+          });
+        });
         if (controller.signal.aborted) return;
         lastLiveData = result.data;
         emit({

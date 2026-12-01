@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+spike/SwissForecast/data/raw/
+spike/SwissForecast/data/cache-v1.jls
+spike/SwissForecast/data/gfs/
+spike/SwissForecast/data/gfs_rows/
+spike/SwissForecast/.venv/

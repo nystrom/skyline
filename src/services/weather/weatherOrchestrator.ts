@@ -17,6 +17,7 @@ import type { ConcreteWeatherProvider } from './providerTypes';
 import { getWeatherProvider } from './providerRegistry';
 import type { ProviderRawBundle, WeatherLocationInput } from './sharedTypes';
 import { fetchAllWarnings } from './warningsService';
+import { adjustSwissForecast, fetchSwissDisk, isInSwitzerland, preloadSwissWeights } from './swissForecast';
 
 const weatherCache: Record<string, { data: WeatherFetchResult; timestamp: number }> = {};
 const inFlight = new Map<string, Promise<WeatherFetchResult>>();
@@ -55,6 +56,55 @@ function buildProviderChain(
     add('arpae');
   }
   return chain;
+}
+
+async function correctedForecast(
+  officialResult: WeatherFetchResult,
+  ordered: { id: ConcreteWeatherProvider; bundle: ProviderRawBundle }[],
+  location: WeatherLocationInput,
+  warnings: WeatherWarning[] | undefined,
+  diskPromise: Promise<Awaited<ReturnType<typeof fetchSwissDisk>>> | null,
+  signal: AbortSignal | undefined,
+  onPreview: ((result: WeatherFetchResult) => void) | undefined,
+): Promise<WeatherFetchResult> {
+  if (!diskPromise) return officialResult;
+  onPreview?.(officialResult);
+  try {
+    const disk = await diskPromise;
+    if (signal?.aborted || !disk) return officialResult;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    if (signal?.aborted) return officialResult;
+    const primary = ordered[0].bundle;
+    const adjusted = await adjustSwissForecast(
+      primary.rawHourly,
+      primary.dailyPoints,
+      disk,
+      location.lat,
+      location.lon,
+      primary.timeZone,
+      primary.timeZoneOffsetMinutes,
+    );
+    if (adjusted.hourly === primary.rawHourly && adjusted.daily === primary.dailyPoints) return officialResult;
+    const today = adjusted.daily[0];
+    const correctedOrdered = ordered.map((entry, index) => index === 0 ? {
+      ...entry,
+      bundle: {
+        ...entry.bundle,
+        rawHourly: adjusted.hourly,
+        dailyPoints: adjusted.daily,
+        current: today
+          ? { ...entry.bundle.current, precipProb: Math.round(today.precipProb) }
+          : entry.bundle.current,
+      },
+    } : entry);
+    const corrected = buildMergedResult(ordered[0].id, location, correctedOrdered, warnings);
+    corrected.data.official = officialResult.data;
+    corrected.warnings = officialResult.warnings;
+    return corrected;
+  } catch (error) {
+    console.warn('Swiss correction failed', error);
+    return officialResult;
+  }
 }
 
 function toLocationInput(loc: SavedLocation): WeatherLocationInput {
@@ -111,6 +161,25 @@ function buildMergedResult(
   });
 
   data.resolvedProvider = primaryId;
+  if (ordered.some((entry) => entry.bundle.official)) {
+    const { data: official } = buildForecast({
+      location,
+      currentTemp: primaryEntry.bundle.currentTemp,
+      current: primaryEntry.bundle.official?.current ?? primaryEntry.bundle.current,
+      rawHourly: mergeRawHourlyLayers(ordered.map((entry) => entry.bundle.official?.rawHourly ?? entry.bundle.rawHourly)),
+      dailyPoints: mergeDailyLayers(
+        ordered.map((entry) => entry.bundle.official?.dailyPoints ?? entry.bundle.dailyPoints),
+        primaryEntry.bundle.timeZone,
+        primaryEntry.bundle.timeZoneOffsetMinutes,
+      ),
+      targetDays: TARGET_FORECAST_DAYS,
+      warnings: consolidatedWarnings,
+      timeZone: primaryEntry.bundle.timeZone,
+      timeZoneOffsetMinutes: primaryEntry.bundle.timeZoneOffsetMinutes,
+    });
+    official.resolvedProvider = primaryId;
+    data.official = official;
+  }
 
   return {
     data,
@@ -123,7 +192,8 @@ function buildMergedResult(
 export async function fetchWeatherForLocation(
   location: SavedLocation,
   settings: UserSettings,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onPreview?: (result: WeatherFetchResult) => void,
 ): Promise<WeatherFetchResult> {
   const cacheDurationMs = Math.min(120, Math.max(1, settings.refreshIntervalMinutes || 10)) * 60_000;
   const primary = resolveProvider(location.country, settings);
@@ -143,6 +213,9 @@ export async function fetchWeatherForLocation(
 
   const promise = (async (): Promise<WeatherFetchResult> => {
     const locInput = toLocationInput(location);
+    const correcting = isInSwitzerland(locInput.lat, locInput.lon);
+    const diskPromise = correcting ? fetchSwissDisk('swiss', locInput.lat, locInput.lon, signal) : null;
+    if (correcting) void preloadSwissWeights();
     const [settled, warnings] = await Promise.all([
       Promise.allSettled(
         chain.map((providerId) => fetchRawFromProvider(providerId, location, settings, signal))
@@ -179,16 +252,17 @@ export async function fetchWeatherForLocation(
       ...successful.filter((entry) => entry.id !== resolvedPrimaryId),
     ];
 
-    const finalResult = buildMergedResult(resolvedPrimaryId, locInput, ordered, warnings);
+    const officialResult = buildMergedResult(resolvedPrimaryId, locInput, ordered, warnings);
 
     // Fallback should be silent in the UI (keep console warnings above).
     // Only surface warnings when the intended primary provider succeeded.
     if (resolvedPrimaryId !== primary) {
-      finalResult.warnings = [];
-    } else if (errors.length > 0 && finalResult.warnings.length === 0) {
-      finalResult.warnings.push(errors[0]);
+      officialResult.warnings = [];
+    } else if (errors.length > 0 && officialResult.warnings.length === 0) {
+      officialResult.warnings.push(errors[0]);
     }
 
+    const finalResult = await correctedForecast(officialResult, ordered, locInput, warnings, diskPromise, signal, onPreview);
     weatherCache[cacheKey(location, resolvedPrimaryId)] = {
       data: finalResult,
       timestamp: Date.now(),

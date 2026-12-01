@@ -3,6 +3,7 @@ import { WeatherKind } from '../../services/weather/weatherKind';
 import { formatShortDateAtLocation, formatTimeAtLocation } from '../../utils/unitConverter';
 import type { WxScenario, WxSky, WxHour, WxDayForecast, WxIconType, WxMarker, WxPrecip, WxSevere } from './wxTypes';
 import { intensityLabel } from './wxUtils';
+import { getMoonPhase } from '../../services/weather/moonUtils';
 
 function degreesToCompass(deg: number): string {
   const dirs = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
@@ -45,14 +46,22 @@ function zonedMinutes(date: Date, timeZone?: string): number {
 
 const ASTRO = new Set<WxMarker['kind']>(['sunrise', 'sunset', 'moonrise', 'moonset']);
 
-function astroMarkers(events: WeatherTimelineEvent[], clockFormat: '12h' | '24h', timeZone?: string): WxMarker[] {
+function astroMarkers(
+  events: WeatherTimelineEvent[],
+  clockFormat: '12h' | '24h',
+  timeZone: string | undefined,
+  lat: number,
+): WxMarker[] {
   return events.flatMap((event) => {
     if (!ASTRO.has(event.type as WxMarker['kind'])) return [];
+    const kind = event.type as WxMarker['kind'];
+    const moon = kind === 'moonrise' || kind === 'moonset';
     return [{
-      kind: event.type as WxMarker['kind'],
+      kind,
       label: formatTimeShort(event.time, clockFormat, timeZone),
       at: event.time.getTime(),
       dateLabel: formatShortDateAtLocation(event.time, { timeZone }),
+      ...(moon ? { moonPhase: getMoonPhase(event.time), southern: lat < 0 } : {}),
     }];
   });
 }
@@ -239,10 +248,34 @@ function hourDateStr(date: Date, timeZone?: string): string {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone });
 }
 
-function hourlyFromEvents(events: WeatherTimelineEvent[], limit: number, clockFormat: '12h' | '24h', timeZone?: string): WxHour[] {
+function isNightAt(at: number, rises: number[], sets: number[]): boolean {
+  if (rises.length === 0 && sets.length === 0) {
+    const hour = new Date(at).getHours();
+    return hour >= 21 || hour < 6;
+  }
+  let last = -Infinity;
+  let kind: 'rise' | 'set' | null = null;
+  for (const t of rises) if (t <= at && t >= last) { last = t; kind = 'rise'; }
+  for (const t of sets) if (t <= at && t >= last) { last = t; kind = 'set'; }
+  if (kind) return kind === 'set';
+  const nextRise = rises.find((t) => t > at);
+  const nextSet = sets.find((t) => t > at);
+  if (nextRise == null) return false;
+  if (nextSet == null) return true;
+  return nextRise < nextSet;
+}
+
+function hourlyFromEvents(
+  events: WeatherTimelineEvent[],
+  limit: number,
+  clockFormat: '12h' | '24h',
+  timeZone: string | undefined,
+  rises: number[],
+  sets: number[],
+): WxHour[] {
   const rows = events.slice(0, limit);
   return rows.map((e) => {
-    const isNight = e.time.getHours() >= 21 || e.time.getHours() < 6;
+    const isNight = isNightAt(e.time.getTime(), rises, sets);
     const mm = (e.precipAccum ?? 0);
     return {
       label: formatHourLabel(e.time, clockFormat, timeZone),
@@ -290,7 +323,9 @@ export function adaptWeatherData(
   // If fewer than 3 future events, the data may be stale; show all available hourly events instead.
   const currentAndFutureEvents = futureEvents.length >= 3 ? futureEvents : allHourlyEvents;
 
-  const hourly = hourlyFromEvents(currentAndFutureEvents, 48, clockFormat, timeZone);
+  const rises = multiDayEvents.flatMap((e) => e.type === 'sunrise' ? [e.time.getTime()] : []);
+  const sets = multiDayEvents.flatMap((e) => e.type === 'sunset' ? [e.time.getTime()] : []);
+  const hourly = hourlyFromEvents(currentAndFutureEvents, 48, clockFormat, timeZone, rises, sets);
   const daily = dailyFromForecasts(data.daily);
   const severe = buildSevere(data.current.warnings);
   const precipEvents = todayEvents.filter(
@@ -326,7 +361,7 @@ export function adaptWeatherData(
     nowMin: zonedMinutes(now, timeZone),
     sunriseMin: zonedMinutes(data.current.sunriseTime, timeZone),
     sunsetMin: zonedMinutes(data.current.sunsetTime, timeZone),
-    markers: astroMarkers(multiDayEvents, clockFormat, timeZone),
+    markers: astroMarkers(multiDayEvents, clockFormat, timeZone, data.lat),
     sky,
     precip,
     severe,

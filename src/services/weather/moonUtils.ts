@@ -54,3 +54,11 @@ export function getMoonriseMoonset(
 
   return { moonriseTime, moonsetTime };
 }
+
+/** SunCalc phase in [0, 1): 0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter. */
+export function getMoonPhase(date: Date): number {
+  const { phase } = SunCalc.getMoonIllumination(date);
+  if (!Number.isFinite(phase)) return 0;
+  const wrapped = phase % 1;
+  return wrapped < 0 ? wrapped + 1 : wrapped;
+}

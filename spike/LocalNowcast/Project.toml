@@ -1,0 +1,10 @@
+name = "LocalNowcast"
+uuid = "9d4d0766-f859-4029-9083-99e005f9468d"
+version = "0.1.0"
+
+[deps]
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
+ModelingToolkit = "961ee093-0014-501f-94e3-6117800e7a78"
+OrdinaryDiffEq = "1dea7af3-3e70-54e6-95c3-0bf5283fa5ed"
+Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+SwissForecast = "517458c9-79ec-416a-8b61-c68d5dc84211"
