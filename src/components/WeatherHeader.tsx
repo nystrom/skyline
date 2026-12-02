@@ -20,6 +20,7 @@ import { WindDirectionArrow } from './WindDirectionArrow';
 import { formatLocationLabel } from '../utils/savedLocation';
 import { conditionCardStyle } from '../utils/conditionPalette';
 import { LocationsScreen } from './LocationsScreen';
+import { isInSwitzerland } from '../services/weather/swissForecast';
 import type { WeatherDataLayer } from '../data/weatherDataLayer';
 
 interface WeatherHeaderProps {
@@ -397,6 +398,22 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
                   <option value={60}>60 min</option>
                 </select>
               </div>
+
+              {isInSwitzerland(weatherData.lat, weatherData.lon) && (
+                <div className="flex items-center justify-between text-sm border-t border-[color:var(--sky-border)] pt-3">
+                  <span className="text-[color:var(--sky-muted)]">Forecast model</span>
+                  <label className="relative inline-flex items-center cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={draftSettings.swissModel !== false}
+                      onChange={(e) => setDraftSettings(prev => ({ ...prev, swissModel: e.target.checked }))}
+                      className="sr-only peer"
+                      aria-label="Forecast model"
+                    />
+                    <div className="w-8 h-4 bg-[color:var(--sky-card-2)] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-[color:var(--sky-fg)] after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-sky-500" />
+                  </label>
+                </div>
+              )}
 
               <div className="space-y-2 border-t border-[color:var(--sky-border)] pt-3">
                 <span className="text-[10px] font-bold text-[color:var(--sky-dim)] tracking-wider uppercase block">

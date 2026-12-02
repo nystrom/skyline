@@ -120,6 +120,8 @@ export interface UserSettings {
   clockFormat: '12h' | '24h';
   showSunriseSunset: boolean;
   showMoonriseMoonset: boolean;
+  /** Apply the Swiss forecast correction. Ignored outside Switzerland. */
+  swissModel: boolean;
   /** Auto-refresh interval for forecasts (also used as in-memory cache TTL). */
   refreshIntervalMinutes: number;
   units: 'metric' | 'imperial'; // Kept for general fallback/compatibility

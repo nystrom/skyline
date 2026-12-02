@@ -71,6 +71,7 @@ function readSettings(storage: StorageLike, envApiKey: string): UserSettings {
     clockFormat: (storage.getItem('sky_timeline_clock_format') as UserSettings['clockFormat']) || '24h',
     showSunriseSunset: storage.getItem('sky_timeline_show_sunrise_sunset') !== 'false',
     showMoonriseMoonset: storage.getItem('sky_timeline_show_moonrise_moonset') !== 'false',
+    swissModel: storage.getItem('sky_timeline_swiss_model') !== 'false',
     refreshIntervalMinutes: Number.isFinite(refresh) ? Math.min(120, Math.max(1, refresh)) : 10,
   };
 }
@@ -110,7 +111,8 @@ export function createWeatherDataLayer(options: WeatherDataLayerOptions = {}): W
       provider: 'sky_timeline_provider', theme: THEME_KEY, tempUnit: 'sky_timeline_temp_unit',
       windSpeedUnit: 'sky_timeline_wind_speed_unit', precipUnit: 'sky_timeline_precip_unit',
       clockFormat: 'sky_timeline_clock_format', showSunriseSunset: 'sky_timeline_show_sunrise_sunset',
-      showMoonriseMoonset: 'sky_timeline_show_moonrise_moonset', refreshIntervalMinutes: REFRESH_MINUTES_KEY,
+      showMoonriseMoonset: 'sky_timeline_show_moonrise_moonset', swissModel: 'sky_timeline_swiss_model',
+      refreshIntervalMinutes: REFRESH_MINUTES_KEY,
     };
     for (const key of Object.keys(changes) as (keyof UserSettings)[]) {
       if (key === 'activeLocation') {
@@ -179,7 +181,7 @@ export function createWeatherDataLayer(options: WeatherDataLayerOptions = {}): W
       emit({ settings });
       if (changes.refreshIntervalMinutes !== undefined) scheduleRefresh();
       const shouldReload = changes.apiKey !== undefined || changes.city !== undefined || changes.units !== undefined ||
-        changes.provider !== undefined || changes.activeLocation !== undefined;
+        changes.provider !== undefined || changes.activeLocation !== undefined || changes.swissModel !== undefined;
       if (started && shouldReload) void layer.refresh();
     },
     async refresh() {

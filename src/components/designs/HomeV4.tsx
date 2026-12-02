@@ -554,9 +554,47 @@ export interface HomeV4Props {
   showMoonriseMoonset: boolean;
   warnings: WeatherWarning[];
   original?: WxScenario | null;
+  modelAvailable?: boolean;
+  modelEnabled?: boolean;
+  onModelChange?: (enabled: boolean) => void;
 }
 
 type ForecastSource = 'corrected' | 'original';
+
+function ModelToggle({
+  enabled,
+  onChange,
+  onSky,
+}: {
+  enabled: boolean;
+  onChange: (enabled: boolean) => void;
+  onSky: string;
+}): ReactElement {
+  const pale = onSky !== '#ffffff';
+  return (
+    <button
+      type="button"
+      aria-pressed={enabled}
+      aria-label="Forecast model"
+      onClick={() => onChange(!enabled)}
+      style={{
+        border: 'none',
+        cursor: 'pointer',
+        font: 'inherit',
+        padding: '5px 10px',
+        fontSize: 12,
+        fontWeight: 650,
+        borderRadius: 9,
+        background: enabled
+          ? (pale ? '#073642' : 'rgba(255,255,255,0.92)')
+          : (pale ? 'rgba(255,255,255,0.62)' : 'rgba(0,0,0,0.32)'),
+        color: enabled ? (pale ? '#f7f1e4' : '#121a2b') : onSky,
+      }}
+    >
+      Model
+    </button>
+  );
+}
 
 function ForecastToggle({
   source,
@@ -632,6 +670,7 @@ function hourDayCaption(h: WxHour): string {
 
 export function HomeV4({
   s, units, windSpeedUnit, precipUnit, colorScheme, showSunriseSunset, showMoonriseMoonset, warnings, original = null,
+  modelAvailable = false, modelEnabled = true, onModelChange,
 }: HomeV4Props): ReactElement {
   const sky = applyScheme(computeSkyTheme(s.cond, s.sunriseMin, s.sunsetMin, s.nowMin), colorScheme);
   const theme = deriveV4Theme(sky);
@@ -833,7 +872,14 @@ export function HomeV4({
         <div style={{ fontSize: 14, fontWeight: 650, letterSpacing: '-0.1px', color: theme.onSky }}>
           Next 48 hours
         </div>
-        {original && <ForecastToggle source={view === original ? 'original' : 'corrected'} onChange={setSource} onSky={theme.onSky} />}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {modelAvailable && (
+            <ModelToggle enabled={modelEnabled} onChange={(enabled) => onModelChange?.(enabled)} onSky={theme.onSky} />
+          )}
+          {modelEnabled && original && (
+            <ForecastToggle source={view === original ? 'original' : 'corrected'} onChange={setSource} onSky={theme.onSky} />
+          )}
+        </div>
       </div>
 
       {/* hourly card with temp curve */}

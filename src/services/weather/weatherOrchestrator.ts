@@ -22,8 +22,8 @@ import { adjustSwissForecast, fetchSwissDisk, isInSwitzerland, preloadSwissWeigh
 const weatherCache: Record<string, { data: WeatherFetchResult; timestamp: number }> = {};
 const inFlight = new Map<string, Promise<WeatherFetchResult>>();
 
-function cacheKey(location: SavedLocation, provider: ConcreteWeatherProvider): string {
-  return `${location.lat.toFixed(4)},${location.lon.toFixed(4)},${provider}`;
+function cacheKey(location: SavedLocation, provider: ConcreteWeatherProvider, model: boolean): string {
+  return `${location.lat.toFixed(4)},${location.lon.toFixed(4)},${provider},${model ? 'model' : 'raw'}`;
 }
 
 export function resolveProvider(
@@ -202,7 +202,8 @@ export async function fetchWeatherForLocation(
       ? buildProviderChain(primary, settings)
       : buildProviderChain(settings.provider as ConcreteWeatherProvider, settings);
 
-  const key = cacheKey(location, primary);
+  const model = settings.swissModel !== false;
+  const key = cacheKey(location, primary, model);
   const cached = weatherCache[key];
   if (cached && Date.now() - cached.timestamp < cacheDurationMs) {
     return { ...cached.data, source: 'cached' };
@@ -213,7 +214,7 @@ export async function fetchWeatherForLocation(
 
   const promise = (async (): Promise<WeatherFetchResult> => {
     const locInput = toLocationInput(location);
-    const correcting = isInSwitzerland(locInput.lat, locInput.lon);
+    const correcting = model && isInSwitzerland(locInput.lat, locInput.lon);
     const diskPromise = correcting ? fetchSwissDisk('swiss', locInput.lat, locInput.lon, signal) : null;
     if (correcting) void preloadSwissWeights();
     const [settled, warnings] = await Promise.all([
@@ -263,7 +264,7 @@ export async function fetchWeatherForLocation(
     }
 
     const finalResult = await correctedForecast(officialResult, ordered, locInput, warnings, diskPromise, signal, onPreview);
-    weatherCache[cacheKey(location, resolvedPrimaryId)] = {
+    weatherCache[cacheKey(location, resolvedPrimaryId, model)] = {
       data: finalResult,
       timestamp: Date.now(),
     };
@@ -304,6 +305,7 @@ export async function fetchLiveWeather(
     clockFormat: '24h',
     showSunriseSunset: true,
     showMoonriseMoonset: true,
+    swissModel: true,
     refreshIntervalMinutes: 10,
     units: 'metric',
     precipUnit: 'mm/h',
