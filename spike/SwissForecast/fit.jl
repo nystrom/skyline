@@ -1,7 +1,9 @@
 # Train one Swiss forecast model per variable.
-# Each example is a window issued at hour t0. The inputs are the last 3 hours
-# of conditions and the next 48 hours of official forecast at every stored
-# location inside 30 km of the center, nearest first. Empty slots are masked.
+# Each example is a window issued at hour t0. The inputs are the issue time
+# in the center's time zone, the last 3 hours of conditions, and the next
+# 48 hours of official forecast. Weather hours stay on one absolute clock.
+# Each slot also carries that location's own local time. Slot 1 is the
+# center. The other slots sweep clockwise from north. Empty slots are masked.
 # The outputs are the corrected forecast at the center. Training keeps every
 # sixth issue hour. ERA5 is the outcome when those files exist. Training is
 # 2024 and 2025. The test is 2026. Precipitation is one network: a logit for
@@ -16,13 +18,15 @@ using Printf
 using Random
 using Serialization
 using SwissForecast
+using TimeZones
 
 const HISTORY_HOURS = 3
 const HORIZON_HOURS = 48
 const MAX_POINTS = 32
 const DISK_REACH_KM = DISK_KM + 0.5
-const POINT_STATIC = 4
-const STATIC_FEATURES = 1 + 2 + MAX_POINTS * POINT_STATIC
+const POINT_STATIC = 8
+const TIME_FEATURES = 4
+const STATIC_FEATURES = 1 + 2 + TIME_FEATURES + MAX_POINTS * POINT_STATIC
 const HOUR_BLOCK = MAX_POINTS * WEATHER
 const WINDOW_FEATURES = STATIC_FEATURES + (HISTORY_HOURS + HORIZON_HOURS) * HOUR_BLOCK
 const WINDOW_INPUTS = WINDOW_FEATURES - 1
@@ -35,6 +39,7 @@ end
 const DATA = joinpath(@__DIR__, "data")
 const RAW = joinpath(DATA, "raw")
 const CACHE = joinpath(DATA, "cache-v1.jls")
+const TIMEZONES = joinpath(DATA, "timezones.json")
 const COEFFICIENTS_META = normpath(@__DIR__, "..", "..", "src", "services", "weather", "swissForecastMeta.ts")
 const COEFFICIENTS_WEIGHTS = normpath(@__DIR__, "..", "..", "src", "services", "weather", "swissForecastWeights.ts")
 const MODEL = "icon_seamless"
@@ -565,8 +570,100 @@ end
 
 struct Location
     samples::Vector{Series}
+    zones::Vector{String}
     actual::Vector{BitVector}
     forecast::Vector{BitVector}
+end
+
+function bearing_deg(lat1::Float64, lon1::Float64, lat2::Float64, lon2::Float64)::Float64
+    φ1, φ2 = deg2rad(lat1), deg2rad(lat2)
+    Δλ = deg2rad(lon2 - lon1)
+    y = sin(Δλ) * cos(φ2)
+    x = cos(φ1) * sin(φ2) - sin(φ1) * cos(φ2) * cos(Δλ)
+    degrees = rad2deg(atan(y, x))
+    return degrees < 0 ? degrees + 360 : degrees
+end
+
+function timezone_key(lat::Float64, lon::Float64)::String
+    return @sprintf("%.5f,%.5f", lat, lon)
+end
+
+const CIVIL_ZONES = TimeZones.Class(:FIXED) | TimeZones.Class(:STANDARD) | TimeZones.Class(:LEGACY)
+
+function civil_zone(name::AbstractString)
+    return TimeZone(name, CIVIL_ZONES)
+end
+
+function local_clock(instant::Int64, name::AbstractString)::NTuple{4,Float64}
+    wall = DateTime(astimezone(ZonedDateTime(unix2datetime(instant), tz"UTC"), civil_zone(name)))
+    clock_hour = Dates.hour(wall) + Dates.minute(wall) / 60 + Dates.second(wall) / 3600
+    day = (dayofyear(Date(wall)) - 1) + clock_hour / 24
+    hour_angle = 2π * clock_hour / 24
+    year_angle = 2π * day / 365.2425
+    return (sin(hour_angle), cos(hour_angle), sin(year_angle), cos(year_angle))
+end
+
+function time_features!(row::Vector{Float64}, instant::Int64, name::AbstractString)
+    row[4], row[5], row[6], row[7] = local_clock(instant, name)
+    return row
+end
+
+function load_timezones()::Dict{String,String}
+    isfile(TIMEZONES) || return Dict{String,String}()
+    raw = JSON.parsefile(TIMEZONES)
+    return Dict(string(key) => string(value) for (key, value) in raw)
+end
+
+function save_timezones(zones::Dict{String,String})
+    open(TIMEZONES, "w") do io
+        JSON.print(io, zones)
+    end
+end
+
+function fetch_timezone_batch(points)::Dict{String,String}
+    lats = join((@sprintf("%.5f", lat) for (lat, _) in points), ",")
+    lons = join((@sprintf("%.5f", lon) for (_, lon) in points), ",")
+    url = "https://api.open-meteo.com/v1/forecast?latitude=$(lats)&longitude=$(lons)" *
+          "&current=temperature_2m&timezone=auto&forecast_days=1"
+    path = joinpath(tempdir(), "swiss-timezones.json")
+    rm(path; force = true)
+    Downloads.download(url, path; timeout = 180)
+    data = JSON.parsefile(path)
+    rm(path; force = true)
+    items = data isa AbstractVector ? data : [data]
+    length(items) == length(points) || error("timezone lookup returned $(length(items)) locations")
+    zones = Dict{String,String}()
+    for (point, item) in zip(points, items)
+        name = string(item["timezone"])
+        isempty(name) && error("missing timezone for $(point)")
+        zones[timezone_key(point...)] = name
+    end
+    return zones
+end
+
+function ensure_timezones(cache::Cache)::Dict{String,String}
+    zones = load_timezones()
+    missing = Tuple{Float64,Float64}[]
+    seen = Set{String}()
+    for series in values(cache.series)
+        key = timezone_key(series.lat, series.lon)
+        key in seen && continue
+        push!(seen, key)
+        haskey(zones, key) || push!(missing, (series.lat, series.lon))
+    end
+    isempty(missing) && return zones
+    println("looking up time zones for ", length(missing), " locations")
+    for batch in batches(missing, 50)
+        merge!(zones, fetch_timezone_batch(batch))
+    end
+    save_timezones(zones)
+    return zones
+end
+
+function zone_name(zones::Dict{String,String}, series::Series)::String
+    key = timezone_key(series.lat, series.lon)
+    haskey(zones, key) || error("no time zone for $(series.lat), $(series.lon)")
+    return zones[key]
 end
 
 function distance_km(lat1::Float64, lon1::Float64, lat2::Float64, lon2::Float64)::Float64
@@ -576,7 +673,7 @@ function distance_km(lat1::Float64, lon1::Float64, lat2::Float64, lon2::Float64)
     return 2 * 6371.0 * asin(min(1.0, sqrt(half)))
 end
 
-function prepare_locations(cache::Cache)
+function prepare_locations(cache::Cache, zones::Dict{String,String})
     locations = Location[]
     for site in cache.sites
         center_key = site.disks[1]
@@ -588,15 +685,20 @@ function prepare_locations(cache::Cache)
             distance <= DISK_REACH_KM || continue
             push!(found, (distance, series))
         end
-        sort!(found, by = item -> (item[1], item[2].lat, item[2].lon))
+        sort!(found, by = item -> (
+            bearing_deg(site.lat, site.lon, item[2].lat, item[2].lon),
+            item[1], item[2].lat, item[2].lon,
+        ))
         length(found) + 1 <= MAX_POINTS || error("disk has $(length(found) + 1) locations")
         samples = Series[cache.series[center_key]]
+        names = String[zone_name(zones, samples[1])]
         for item in found
             push!(samples, item[2])
+            push!(names, zone_name(zones, item[2]))
         end
         actual = BitVector[finite_columns(series.values, 1:WEATHER) for series in samples]
         forecast = BitVector[finite_columns(series.values, WEATHER + 1:2 * WEATHER) for series in samples]
-        push!(locations, Location(samples, actual, forecast))
+        push!(locations, Location(samples, names, actual, forecast))
     end
     counts = [length(location.samples) for location in locations]
     println("disk locations ", minimum(counts), "–", maximum(counts), " in ", MAX_POINTS, " slots")
@@ -646,14 +748,20 @@ function fill_window!(row::Vector{Float64}, site::Site, location::Location, t0::
     row[1] = 1.0
     row[2] = site.lat
     row[3] = site.lon
+    time_features!(row, t0, location.zones[1])
     for slot in 1:MAX_POINTS
-        base = 3 + (slot - 1) * POINT_STATIC
+        base = 3 + TIME_FEATURES + (slot - 1) * POINT_STATIC
         if slot <= length(indices)
             series = location.samples[indices[slot]]
+            clock = local_clock(t0, location.zones[indices[slot]])
             row[base + 1] = 1.0
             row[base + 2] = series.lat
             row[base + 3] = series.lon
             row[base + 4] = series.elevation
+            row[base + 5] = clock[1]
+            row[base + 6] = clock[2]
+            row[base + 7] = clock[3]
+            row[base + 8] = clock[4]
         else
             row[base + 1] = 0.0
         end
@@ -871,10 +979,13 @@ function write_coefficients(rings, mean, scale, models, train, test, train_rate,
  * Flux networks. Inputs are standardized with (value - mean) / scale.
  * The feature vector still starts with an unused intercept of 1; the networks
  * read every feature after it.
- * Feature order: intercept, location lat, location lon, then for each of
- * $(MAX_POINTS) slots: mask, latitude, longitude, elevation. Slot 1 is the
- * center. The remaining slots are every stored location inside $(DISK_REACH_KM) km,
- * nearest first. An empty slot has mask 0.
+ * Feature order: intercept, location lat, location lon, then the issue
+ * time in the center's time zone as sin and cos of the hour and sin and cos
+ * of the day of year. Then for each of $(MAX_POINTS) slots: mask, latitude,
+ * longitude, elevation, and that location's own local time as the same four
+ * values. Slot 1 is the center. The remaining slots sweep clockwise from
+ * north through every stored location inside $(DISK_REACH_KM) km.
+ * An empty slot has mask 0. Weather hours stay on one absolute clock.
  * Then the actual conditions for the $(history) hours ending at the current
  * hour, oldest first, and the official forecast for the next 48 hours, soonest
  * first. Each hour is, per slot: temp °C, precip mm, humidity %, cloud %,
@@ -971,7 +1082,7 @@ end
 function fit_and_write(cache::Cache, rings)
     test_unix = Int64(round(datetime2unix(TEST_START)))
     println("finding windows")
-    locations = prepare_locations(cache)
+    locations = prepare_locations(cache, ensure_timezones(cache))
     train_windows_at, test_windows_at = collect_windows(cache, locations, test_unix)
     if isempty(train_windows_at)
         write_pending(rings)
@@ -1092,6 +1203,29 @@ function check_layout()
     row[2] == 46.0 || error("location latitude is in the wrong column")
     circular_offset(1.0, 359.0) == 2.0 || error("359° and 1° are 2 degrees apart")
     circular_offset(359.0, 1.0) == -2.0 || error("1° and 359° are 2 degrees apart")
+    noon = Int64(datetime2unix(DateTime(2026, 12, 2, 12)))
+    sample = zeros(8)
+    time_features!(sample, noon, "Europe/Zurich")
+    abs(sample[4] - sin(2π * 13 / 24)) < 1e-9 || error("13:00 in Zurich is the wrong hour angle")
+    abs(sample[6] - sin(2π * (335 + 13 / 24) / 365.2425)) < 1e-9 ||
+        error("2 December in Zurich is the wrong day of year")
+    new_york = local_clock(noon, "America/New_York")
+    abs(new_york[1] - sin(2π * 7 / 24)) < 1e-9 || error("New York is not five hours behind Zurich")
+    kolkata = local_clock(noon, "Asia/Kolkata")
+    abs(kolkata[1] - sin(2π * 17.5 / 24)) < 1e-9 || error("Kolkata is not at 17:30")
+    before = Int64(datetime2unix(DateTime(2026, 3, 29, 0, 59, 59)))
+    after = Int64(datetime2unix(DateTime(2026, 3, 29, 1)))
+    wall_hour(instant, name) = begin
+        wall = DateTime(astimezone(ZonedDateTime(unix2datetime(instant), tz"UTC"), civil_zone(name)))
+        Dates.hour(wall) + Dates.minute(wall) / 60 + Dates.second(wall) / 3600
+    end
+    abs(wall_hour(before, "Europe/Zurich") - (1 + 59 / 60 + 59 / 3600)) < 1e-6 ||
+        error("Zurich is still on standard time before the March change")
+    wall_hour(after, "Europe/Zurich") == 3 ||
+        error("Zurich daylight time starts at 01:00 UTC on the last Sunday in March")
+    bearing_deg(46.0, 8.0, 47.0, 8.0) == 0.0 || error("due north is bearing 0")
+    bearing_deg(46.0, 8.0, 46.0, 9.0) > 89 && bearing_deg(46.0, 8.0, 46.0, 9.0) < 91 ||
+        error("due east is bearing 90")
     WINDOW_FEATURES == STATIC_FEATURES + (HISTORY_HOURS + HORIZON_HOURS) * HOUR_BLOCK ||
         error("the 48-hour window has the wrong length")
     history_start = STATIC_FEATURES + 1
@@ -1152,7 +1286,7 @@ end
 function sweep_and_write(cache::Cache, rings)
     test_unix = Int64(round(datetime2unix(TEST_START)))
     println("finding windows")
-    locations = prepare_locations(cache)
+    locations = prepare_locations(cache, ensure_timezones(cache))
     train_at, test_at = collect_windows(cache, locations, test_unix)
     isempty(train_at) && error("no training windows")
     choices = (0, 1, 2, 3, 4, 6, 12, 24, 48)

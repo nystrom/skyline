@@ -12,6 +12,7 @@ import { getMoonriseMoonset } from '../moonUtils';
 import type { ProviderFetchContext, ProviderRawBundle, RawHourlySlot, StandardDailyPoint, WeatherLocationInput } from '../sharedTypes';
 import type { WeatherProviderAdapter } from '../providerTypes';
 import { formatDayKeyAtLocation } from '../../../utils/unitConverter';
+import { startOfZonedDay } from '../dateUtils';
 
 import { owIconToKind, owIdToKind, owWeatherArrayToKind, weatherKindToIcon } from '../weatherKind';
 
@@ -118,7 +119,7 @@ async function fetchOpenWeatherRawBundle(
     });
 
     const repItem = items[Math.floor(items.length / 2)] || items[0];
-    const dateObj = new Date((repItem.dt as number) * 1000);
+    const dateObj = startOfZonedDay(new Date((items[0].dt as number) * 1000), undefined, locOpts.offsetMinutes);
     const sys = currentData.sys as { sunrise?: number; sunset?: number };
     const sunriseTime = new Date((sys?.sunrise || Date.now() / 1000 - 15000) * 1000);
     const sunsetTime = new Date((sys?.sunset || Date.now() / 1000 + 15000) * 1000);

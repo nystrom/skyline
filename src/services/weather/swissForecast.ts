@@ -58,13 +58,14 @@ interface DiskPoint {
   lon: number;
   elevation: number;
   current: number[];
+  timeZone: string;
 }
 
 export interface SwissDisk {
   /** Center, then N, NE, E, SE, S, SW, W, NW. */
   points: DiskPoint[];
   forecast: Map<number, number[][]>;
-  /** Every stored location inside the disk, nearest first, center at index 0. */
+  /** Center, then the other stored locations clockwise from north. */
   samples: DiskPoint[];
   sampleForecast: Map<number, number[][]>;
   /** Actual conditions on samples for the history window, oldest first. */
@@ -183,16 +184,49 @@ function dedupe(points: Array<[number, number]>): Array<[number, number]> {
   return unique;
 }
 
-/** Center, then every catalog location inside the disk, nearest first. */
+/** Degrees clockwise from north. The trainer uses the same bearing. */
+function bearingDeg(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const φ1 = (lat1 * Math.PI) / 180;
+  const φ2 = (lat2 * Math.PI) / 180;
+  const Δλ = ((lon2 - lon1) * Math.PI) / 180;
+  const y = Math.sin(Δλ) * Math.cos(φ2);
+  const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
+  const degrees = (Math.atan2(y, x) * 180) / Math.PI;
+  return degrees < 0 ? degrees + 360 : degrees;
+}
+
+/** Sin and cos of the local hour, then sin and cos of the local day of year. */
+function localTimeFeatures(unixSeconds: number, timeZone: string): [number, number, number, number] {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(unixSeconds * 1000));
+  const pick = (type: string) => Number(parts.find(part => part.type === type)?.value ?? '0');
+  const hour = (pick('hour') % 24) + pick('minute') / 60 + pick('second') / 3600;
+  const yearStart = Date.UTC(pick('year'), 0, 1);
+  const day = (Date.UTC(pick('year'), pick('month') - 1, pick('day')) - yearStart) / 86_400_000 + hour / 24;
+  const hourAngle = (2 * Math.PI * hour) / 24;
+  const yearAngle = (2 * Math.PI * day) / 365.2425;
+  return [Math.sin(hourAngle), Math.cos(hourAngle), Math.sin(yearAngle), Math.cos(yearAngle)];
+}
+
+/** Center, then every catalog location inside the disk, clockwise from north. */
 function modelPoints(lat: number, lon: number): Array<[number, number]> {
   const nearby = SWISS_POINTS
     .map(([pointLat, pointLon]) => ({
       lat: pointLat,
       lon: pointLon,
       distance: distanceKm(lat, lon, pointLat, pointLon),
+      bearing: bearingDeg(lat, lon, pointLat, pointLon),
     }))
     .filter(point => point.distance <= SWISS_DISK_REACH_KM && point.distance > 0.5)
-    .sort((a, b) => a.distance - b.distance || a.lat - b.lat || a.lon - b.lon);
+    .sort((a, b) => a.bearing - b.bearing || a.distance - b.distance || a.lat - b.lat || a.lon - b.lon);
   const ordered: Array<[number, number]> = [[lat, lon]];
   for (const point of nearby) ordered.push([point.lat, point.lon]);
   return ordered.slice(0, SWISS_MAX_POINTS);
@@ -218,6 +252,7 @@ interface ForecastResponse {
   latitude: number;
   longitude: number;
   elevation?: number;
+  timezone?: string;
   current?: Record<string, number | null>;
   hourly?: Record<string, Array<number | null>>;
 }
@@ -281,12 +316,13 @@ interface PlacedPoint {
   lat: number;
   lon: number;
   elevation: number;
+  timeZone: string;
   current: number[] | null;
   hourly: Map<number, number[]>;
 }
 
 function placePoint(point: ForecastResponse): PlacedPoint | null {
-  if (!isFiniteNumber(point.elevation) || !point.hourly?.time) return null;
+  if (!isFiniteNumber(point.elevation) || !point.hourly?.time || !point.timezone) return null;
   const hourly = new Map<number, number[]>();
   point.hourly.time.forEach((time, hour) => {
     const values = hourValues(point, hour);
@@ -296,6 +332,7 @@ function placePoint(point: ForecastResponse): PlacedPoint | null {
     lat: point.latitude,
     lon: point.longitude,
     elevation: point.elevation,
+    timeZone: point.timezone,
     current: currentValues(point),
     hourly,
   };
@@ -333,7 +370,13 @@ function readDisk(
   if (stencilReady) {
     for (const point of compassPoints) {
       if (!point?.current) return null;
-      points.push({ lat: point.lat, lon: point.lon, elevation: point.elevation, current: point.current });
+      points.push({
+        lat: point.lat,
+        lon: point.lon,
+        elevation: point.elevation,
+        current: point.current,
+        timeZone: point.timeZone,
+      });
     }
     const times = new Set<number>();
     for (const point of compassPoints) {
@@ -363,6 +406,7 @@ function readDisk(
     lon: point.lon,
     elevation: point.elevation,
     current: point.current,
+    timeZone: point.timeZone,
   }));
   const sampleForecast = new Map<number, number[][]>();
   const history: number[][][] = [];
@@ -392,7 +436,7 @@ export async function fetchSwissDisk(rateLimitKey: string, lat: number, lon: num
   const fields = 'temperature_2m,precipitation,relative_humidity_2m,cloud_cover,wind_speed_10m,wind_direction_10m,surface_pressure';
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${latitudes}&longitude=${longitudes}` +
-    `&current=${fields}&hourly=${fields}&past_days=2&forecast_days=16&timezone=GMT&timeformat=unixtime` +
+    `&current=${fields}&hourly=${fields}&past_days=2&forecast_days=16&timezone=auto&timeformat=unixtime` +
     `&wind_speed_unit=ms&models=${SWISS_MODEL}`;
   try {
     const response = await fetchWithRateLimit(rateLimitKey, url, { signal });
@@ -413,14 +457,15 @@ function pushAbsent(row: number[], count: number, mean: readonly number[]): void
 }
 
 function featureRow(lat: number, lon: number, disk: SwissDisk, mean: readonly number[]): number[] | null {
-  if (disk.history.length !== SWISS_HISTORY_HOURS || !disk.samples.length || !Number.isFinite(disk.issuedAt)) return null;
-  const row = [1, lat, lon];
+  const center = disk.samples[0];
+  if (disk.history.length !== SWISS_HISTORY_HOURS || !center?.timeZone || !Number.isFinite(disk.issuedAt)) return null;
+  const row = [1, lat, lon, ...localTimeFeatures(disk.issuedAt, center.timeZone)];
   for (let slot = 0; slot < SWISS_MAX_POINTS; slot++) {
     const point = disk.samples[slot];
-    if (point) row.push(1, point.lat, point.lon, point.elevation);
+    if (point) row.push(1, point.lat, point.lon, point.elevation, ...localTimeFeatures(disk.issuedAt, point.timeZone));
     else {
       row.push(0);
-      pushAbsent(row, 3, mean);
+      pushAbsent(row, 7, mean);
     }
   }
   for (const hour of disk.history) {

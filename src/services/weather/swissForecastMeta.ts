@@ -3,10 +3,13 @@
  * Flux networks. Inputs are standardized with (value - mean) / scale.
  * The feature vector still starts with an unused intercept of 1; the networks
  * read every feature after it.
- * Feature order: intercept, location lat, location lon, then for each of
- * 32 slots: mask, latitude, longitude, elevation. Slot 1 is the
- * center. The remaining slots are every stored location inside 30.5 km,
- * nearest first. An empty slot has mask 0.
+ * Feature order: intercept, location lat, location lon, then the issue
+ * time in the center's time zone as sin and cos of the hour and sin and cos
+ * of the day of year. Then for each of 32 slots: mask, latitude,
+ * longitude, elevation, and that location's own local time as the same four
+ * values. Slot 1 is the center. The remaining slots sweep clockwise from
+ * north through every stored location inside 30.5 km.
+ * An empty slot has mask 0. Weather hours stay on one absolute clock.
  * Then the actual conditions for the 3 hours ending at the current
  * hour, oldest first, and the official forecast for the next 48 hours, soonest
  * first. Each hour is, per slot: temp °C, precip mm, humidity %, cloud %,
@@ -15,15 +18,15 @@
  * into [0, 360). The precip network returns 48 logits and then 48 amounts in
  * millimetres. Apply sigmoid to the logits.
  * Train hours 5867952  2024-01-19T12:00:00 → 2025-12-31T23:00:00
-  precip Brier revised 0.083332  wet/dry call 0.203617  climatology 0.220663  amount RMSE revised 0.341366  forecast 0.772293
-  temp RMSE revised 1.431288  forecast 2.566406  MAE revised 1.083416  forecast 1.727759
-  cloud RMSE revised 21.899230  forecast 33.296186
-  wind direction RMSE revised 63.542616  forecast 75.652294
+  precip Brier revised 0.081750  wet/dry call 0.203617  climatology 0.220663  amount RMSE revised 0.324025  forecast 0.772293
+  temp RMSE revised 1.402159  forecast 2.566406  MAE revised 1.058134  forecast 1.727759
+  cloud RMSE revised 21.651879  forecast 33.296186
+  wind direction RMSE revised 62.204552  forecast 75.652294
 Test hours 2693520  2026-01-01T00:00:00 → 2026-11-24T23:00:00
-  precip Brier revised 0.096659  wet/dry call 0.170635  climatology 0.199458  amount RMSE revised 0.337719  forecast 0.664993
-  temp RMSE revised 1.570211  forecast 2.235693  MAE revised 1.208624  forecast 1.616984
-  cloud RMSE revised 23.886805  forecast 34.328911
-  wind direction RMSE revised 67.838720  forecast 75.071741
+  precip Brier revised 0.094352  wet/dry call 0.170635  climatology 0.199458  amount RMSE revised 0.327695  forecast 0.664993
+  temp RMSE revised 1.509499  forecast 2.235693  MAE revised 1.157186  forecast 1.616984
+  cloud RMSE revised 23.746511  forecast 34.328911
+  wind direction RMSE revised 66.456611  forecast 75.071741
  */
 export const SWISS_TRAINED = true
 export const SWISS_RESIDUAL = false

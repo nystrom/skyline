@@ -14,6 +14,7 @@ import {
   hourKey,
   interpolateAngleDeg,
   interpolateLinear,
+  startOfZonedDay,
 } from './dateUtils';
 import { formatDayKeyAtLocation } from '../../utils/unitConverter';
 import type {
@@ -203,11 +204,10 @@ export function interpolateHourlyGrid(
     return raw.filter(isObservedSlot).map((s) => rawSlotToStandard(s, false));
   }
 
-  const gridStart = daily[0].date;
+  const gridStart = startOfZonedDay(daily[0].date, timeZone, timeZoneOffsetMinutes);
 
   const lastDay = daily[Math.min(numDays, daily.length) - 1];
-  const gridEnd = new Date(lastDay.date);
-  gridEnd.setHours(23, 0, 0, 0);
+  const gridEnd = new Date(startOfZonedDay(lastDay.date, timeZone, timeZoneOffsetMinutes).getTime() + 23 * 3600_000);
 
   const result: StandardHourlyPoint[] = [];
 
