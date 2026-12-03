@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import type { WxDayForecast, WxHour, WxIconType, WxMarker, WxScenario } from './wxTypes';
 import { fmtTemp } from './wxUtils';
+import { precipitationNarrative } from './precipitationNarrative';
 import { convertWindSpeed } from '../../utils/unitConverter';
 import type { UserSettings, WeatherWarning } from '../../types';
 
@@ -408,7 +409,6 @@ function smoothPath(pts: [number, number][]): string {
 }
 
 interface Narrative { headline: string; sub: string }
-interface RainSegment { startIdx: number; endIdx: number; peakMm: number; dayLabel: string; startLabel: string; clearLabel: string }
 
 function conditionWord(cond: string): string {
   if (cond === 'fog') return 'Foggy';
@@ -438,109 +438,6 @@ function conditionSpell(hours: WxHour[]): Narrative {
   return { headline: `${start} ${when}`, sub: '' };
 }
 
-function buildNarrative(hours: WxHour[]): Narrative {
-  if (hours.length === 0) return { headline: 'No forecast available', sub: '' };
-
-  const isRainy = (h: WxHour) => h.mm >= 0.2 || h.prob >= 35;
-
-  function precipWord(mm: number): string {
-    if (mm >= 6) return 'heavy rain';
-    if (mm >= 2) return 'moderate rain';
-    if (mm >= 0.2) return 'light rain';
-    return 'showers';
-  }
-
-  function cap(s: string): string { return s.charAt(0).toUpperCase() + s.slice(1); }
-
-  function tomorrowPhrase(label: string): string {
-    const m = /(\d+)(?::\d+)?\s*(AM|PM)?/i.exec(label);
-    if (!m) return 'tomorrow';
-    const h = parseInt(m[1], 10);
-    const ap = (m[2] ?? '').toUpperCase();
-    const h24 = ap === 'PM' && h !== 12 ? h + 12 : ap === 'AM' && h === 12 ? 0 : h;
-    if (h24 >= 5 && h24 < 12) return 'tomorrow morning';
-    if (h24 >= 12 && h24 < 17) return 'tomorrow afternoon';
-    if (h24 >= 17 && h24 < 21) return 'tomorrow evening';
-    return 'tomorrow night';
-  }
-
-  const segments: RainSegment[] = [];
-  let inRain = false;
-  let segStart = 0;
-  for (let i = 0; i <= hours.length; i++) {
-    const rainy = i < hours.length && isRainy(hours[i]);
-    if (!inRain && rainy) { inRain = true; segStart = i; }
-    else if (inRain && !rainy) {
-      const seg = hours.slice(segStart, i);
-      segments.push({
-        startIdx: segStart, endIdx: i - 1,
-        peakMm: Math.max(...seg.map((h) => h.mm)),
-        dayLabel: hours[segStart].dayLabel,
-        startLabel: hours[segStart].label,
-        clearLabel: i < hours.length ? hours[i].label : '',
-      });
-      inRain = false;
-    }
-  }
-
-  if (segments.length === 0) return conditionSpell(hours);
-
-  const first = segments[0];
-  const word = precipWord(first.peakMm);
-  const nowRaining = first.startIdx === 0;
-
-  if (nowRaining) {
-    if (segments.length >= 2) {
-      const second = segments[1];
-      if (second.startIdx - first.endIdx <= 3 && second.peakMm >= first.peakMm * 2 && second.peakMm >= 2) {
-        return {
-          headline: `${cap(word)} now, turning ${precipWord(second.peakMm)} by ${second.startLabel}`,
-          sub: second.clearLabel ? `Clearing by ${second.clearLabel}` : '',
-        };
-      }
-    }
-    if (!first.clearLabel) return { headline: cap(word), sub: '' };
-    const tmrSeg = segments.find((sg) => sg.dayLabel === 'Tomorrow');
-    const sub = tmrSeg ? `${cap(precipWord(tmrSeg.peakMm))} again ${tomorrowPhrase(tmrSeg.startLabel)}` : '';
-    return { headline: `${cap(word)}, clearing by ${first.clearLabel}`, sub };
-  }
-
-  const hoursAway = first.startIdx;
-  const isTomorrow = first.dayLabel === 'Tomorrow';
-  let timePhrase: string;
-  if (isTomorrow) {
-    timePhrase = tomorrowPhrase(first.startLabel);
-  } else if (hoursAway === 1) {
-    timePhrase = 'in about an hour';
-  } else if (hoursAway <= 3) {
-    timePhrase = `in ${hoursAway}h`;
-  } else {
-    timePhrase = `around ${first.startLabel}`;
-  }
-
-  if (segments.length >= 2 && !isTomorrow) {
-    const second = segments[1];
-    if (second.dayLabel !== 'Tomorrow' && second.peakMm >= first.peakMm * 2 && second.peakMm >= 2) {
-      return {
-        headline: `${cap(word)} ${timePhrase}, heavier by ${second.startLabel}`,
-        sub: second.clearLabel ? `Clearing by ${second.clearLabel}` : '',
-      };
-    }
-  }
-
-  if (!isTomorrow && first.clearLabel) {
-    const tmrSeg = segments.find((sg) => sg.dayLabel === 'Tomorrow');
-    if (tmrSeg) {
-      return {
-        headline: `${cap(word)} ${timePhrase}, clearing by ${first.clearLabel}`,
-        sub: `${cap(precipWord(tmrSeg.peakMm))} ${tomorrowPhrase(tmrSeg.startLabel)}`,
-      };
-    }
-  }
-
-  return { headline: `${cap(word)} ${timePhrase}`, sub: first.clearLabel ? `Clearing by ${first.clearLabel}` : '' };
-}
-
 type WindUnit = UserSettings['windSpeedUnit'];
 type PrecipUnit = UserSettings['precipUnit'];
 
@@ -549,6 +446,8 @@ export interface HomeV4Props {
   units: 'C' | 'F';
   windSpeedUnit: WindUnit;
   precipUnit: PrecipUnit;
+  clockFormat: UserSettings['clockFormat'];
+  timeZone?: string;
   colorScheme: 'light' | 'dark';
   showSunriseSunset: boolean;
   showMoonriseMoonset: boolean;
@@ -669,7 +568,7 @@ function hourDayCaption(h: WxHour): string {
 }
 
 export function HomeV4({
-  s, units, windSpeedUnit, precipUnit, colorScheme, showSunriseSunset, showMoonriseMoonset, warnings, original = null,
+  s, units, windSpeedUnit, precipUnit, clockFormat, timeZone, colorScheme, showSunriseSunset, showMoonriseMoonset, warnings, original = null,
   modelAvailable = false, modelEnabled = true, onModelChange,
 }: HomeV4Props): ReactElement {
   const sky = applyScheme(computeSkyTheme(s.cond, s.sunriseMin, s.sunsetMin, s.nowMin), colorScheme);
@@ -712,7 +611,7 @@ export function HomeV4({
   const isSevere = !!s.severe;
   const narrative: Narrative = isSevere
     ? { headline: s.severe!.title, sub: s.severe!.sub }
-    : buildNarrative(hours);
+    : precipitationNarrative(hours, { clockFormat, timeZone, currentCondition: view.cond }) ?? conditionSpell(hours);
   const curMm = hours[0]?.mm ?? 0;
 
   // hourly temp curve; sun and moon are lines on this same card

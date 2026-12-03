@@ -47,6 +47,8 @@ export function DesignView({ weatherData, settings, design, colorScheme, onSwiss
           units={units}
           windSpeedUnit={windSpeedUnit}
           precipUnit={precipUnit}
+          clockFormat={settings.clockFormat}
+          timeZone={shown.timeZone}
           colorScheme={colorScheme}
           showSunriseSunset={settings.showSunriseSunset}
           showMoonriseMoonset={settings.showMoonriseMoonset}
