@@ -102,7 +102,6 @@ export default function App({ dataLayer }: AppProps) {
                   design="v4"
                   colorScheme={colorScheme}
                   onWarningTap={(ws) => setSelectedWarnings(ws)}
-                  onSwissModel={(enabled) => updateSettings({ swissModel: enabled })}
                 />
               </div>
             </div>

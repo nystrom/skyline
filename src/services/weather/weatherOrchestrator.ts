@@ -17,13 +17,12 @@ import type { ConcreteWeatherProvider } from './providerTypes';
 import { getWeatherProvider } from './providerRegistry';
 import type { ProviderRawBundle, WeatherLocationInput } from './sharedTypes';
 import { fetchAllWarnings } from './warningsService';
-import { adjustSwissForecast, fetchSwissDisk, isInSwitzerland, preloadSwissWeights } from './swissForecast';
 
 const weatherCache: Record<string, { data: WeatherFetchResult; timestamp: number }> = {};
 const inFlight = new Map<string, Promise<WeatherFetchResult>>();
 
-function cacheKey(location: SavedLocation, provider: ConcreteWeatherProvider, model: boolean): string {
-  return `${location.lat.toFixed(4)},${location.lon.toFixed(4)},${provider},${model ? 'model' : 'raw'}`;
+function cacheKey(location: SavedLocation, provider: ConcreteWeatherProvider): string {
+  return `${location.lat.toFixed(4)},${location.lon.toFixed(4)},${provider}`;
 }
 
 export function resolveProvider(
@@ -58,55 +57,6 @@ function buildProviderChain(
   return chain;
 }
 
-async function correctedForecast(
-  officialResult: WeatherFetchResult,
-  ordered: { id: ConcreteWeatherProvider; bundle: ProviderRawBundle }[],
-  location: WeatherLocationInput,
-  warnings: WeatherWarning[] | undefined,
-  diskPromise: Promise<Awaited<ReturnType<typeof fetchSwissDisk>>> | null,
-  signal: AbortSignal | undefined,
-  onPreview: ((result: WeatherFetchResult) => void) | undefined,
-): Promise<WeatherFetchResult> {
-  if (!diskPromise) return officialResult;
-  onPreview?.(officialResult);
-  try {
-    const disk = await diskPromise;
-    if (signal?.aborted || !disk) return officialResult;
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    if (signal?.aborted) return officialResult;
-    const primary = ordered[0].bundle;
-    const adjusted = await adjustSwissForecast(
-      primary.rawHourly,
-      primary.dailyPoints,
-      disk,
-      location.lat,
-      location.lon,
-      primary.timeZone,
-      primary.timeZoneOffsetMinutes,
-    );
-    if (adjusted.hourly === primary.rawHourly && adjusted.daily === primary.dailyPoints) return officialResult;
-    const today = adjusted.daily[0];
-    const correctedOrdered = ordered.map((entry, index) => index === 0 ? {
-      ...entry,
-      bundle: {
-        ...entry.bundle,
-        rawHourly: adjusted.hourly,
-        dailyPoints: adjusted.daily,
-        current: today
-          ? { ...entry.bundle.current, precipProb: Math.round(today.precipProb) }
-          : entry.bundle.current,
-      },
-    } : entry);
-    const corrected = buildMergedResult(ordered[0].id, location, correctedOrdered, warnings);
-    corrected.data.official = officialResult.data;
-    corrected.warnings = officialResult.warnings;
-    return corrected;
-  } catch (error) {
-    console.warn('Swiss correction failed', error);
-    return officialResult;
-  }
-}
-
 function toLocationInput(loc: SavedLocation): WeatherLocationInput {
   return {
     lat: loc.lat,
@@ -115,7 +65,6 @@ function toLocationInput(loc: SavedLocation): WeatherLocationInput {
     country: loc.country,
   };
 }
-
 
 async function fetchRawFromProvider(
   providerId: ConcreteWeatherProvider,
@@ -161,26 +110,6 @@ function buildMergedResult(
   });
 
   data.resolvedProvider = primaryId;
-  if (ordered.some((entry) => entry.bundle.official)) {
-    const { data: official } = buildForecast({
-      location,
-      currentTemp: primaryEntry.bundle.currentTemp,
-      current: primaryEntry.bundle.official?.current ?? primaryEntry.bundle.current,
-      rawHourly: mergeRawHourlyLayers(ordered.map((entry) => entry.bundle.official?.rawHourly ?? entry.bundle.rawHourly)),
-      dailyPoints: mergeDailyLayers(
-        ordered.map((entry) => entry.bundle.official?.dailyPoints ?? entry.bundle.dailyPoints),
-        primaryEntry.bundle.timeZone,
-        primaryEntry.bundle.timeZoneOffsetMinutes,
-      ),
-      targetDays: TARGET_FORECAST_DAYS,
-      warnings: consolidatedWarnings,
-      timeZone: primaryEntry.bundle.timeZone,
-      timeZoneOffsetMinutes: primaryEntry.bundle.timeZoneOffsetMinutes,
-    });
-    official.resolvedProvider = primaryId;
-    data.official = official;
-  }
-
   return {
     data,
     source: 'live',
@@ -193,7 +122,6 @@ export async function fetchWeatherForLocation(
   location: SavedLocation,
   settings: UserSettings,
   signal?: AbortSignal,
-  onPreview?: (result: WeatherFetchResult) => void,
 ): Promise<WeatherFetchResult> {
   const cacheDurationMs = Math.min(120, Math.max(1, settings.refreshIntervalMinutes || 10)) * 60_000;
   const primary = resolveProvider(location.country, settings);
@@ -202,8 +130,7 @@ export async function fetchWeatherForLocation(
       ? buildProviderChain(primary, settings)
       : buildProviderChain(settings.provider as ConcreteWeatherProvider, settings);
 
-  const model = settings.swissModel !== false;
-  const key = cacheKey(location, primary, model);
+  const key = cacheKey(location, primary);
   const cached = weatherCache[key];
   if (cached && Date.now() - cached.timestamp < cacheDurationMs) {
     return { ...cached.data, source: 'cached' };
@@ -214,9 +141,6 @@ export async function fetchWeatherForLocation(
 
   const promise = (async (): Promise<WeatherFetchResult> => {
     const locInput = toLocationInput(location);
-    const correcting = model && isInSwitzerland(locInput.lat, locInput.lon);
-    const diskPromise = correcting ? fetchSwissDisk('swiss', locInput.lat, locInput.lon, signal) : null;
-    if (correcting) void preloadSwissWeights();
     const [settled, warnings] = await Promise.all([
       Promise.allSettled(
         chain.map((providerId) => fetchRawFromProvider(providerId, location, settings, signal))
@@ -253,22 +177,21 @@ export async function fetchWeatherForLocation(
       ...successful.filter((entry) => entry.id !== resolvedPrimaryId),
     ];
 
-    const officialResult = buildMergedResult(resolvedPrimaryId, locInput, ordered, warnings);
+    const result = buildMergedResult(resolvedPrimaryId, locInput, ordered, warnings);
 
     // Fallback should be silent in the UI (keep console warnings above).
     // Only surface warnings when the intended primary provider succeeded.
     if (resolvedPrimaryId !== primary) {
-      officialResult.warnings = [];
-    } else if (errors.length > 0 && officialResult.warnings.length === 0) {
-      officialResult.warnings.push(errors[0]);
+      result.warnings = [];
+    } else if (errors.length > 0 && result.warnings.length === 0) {
+      result.warnings.push(errors[0]);
     }
 
-    const finalResult = await correctedForecast(officialResult, ordered, locInput, warnings, diskPromise, signal, onPreview);
-    weatherCache[cacheKey(location, resolvedPrimaryId, model)] = {
-      data: finalResult,
+    weatherCache[cacheKey(location, resolvedPrimaryId)] = {
+      data: result,
       timestamp: Date.now(),
     };
-    return finalResult;
+    return result;
   })();
 
   inFlight.set(key, promise);
@@ -305,7 +228,6 @@ export async function fetchLiveWeather(
     clockFormat: '24h',
     showSunriseSunset: true,
     showMoonriseMoonset: true,
-    swissModel: true,
     refreshIntervalMinutes: 10,
     units: 'metric',
     precipUnit: 'mm/h',

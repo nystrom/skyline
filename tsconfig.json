@@ -24,6 +24,7 @@
     "noEmit": true
   },
   "exclude": [
-    "old"
+    "old",
+    "spike/SwissForecast/data"
   ]
 }

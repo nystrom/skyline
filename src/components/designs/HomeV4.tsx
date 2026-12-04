@@ -452,99 +452,6 @@ export interface HomeV4Props {
   showSunriseSunset: boolean;
   showMoonriseMoonset: boolean;
   warnings: WeatherWarning[];
-  original?: WxScenario | null;
-  modelAvailable?: boolean;
-  modelEnabled?: boolean;
-  onModelChange?: (enabled: boolean) => void;
-}
-
-type ForecastSource = 'corrected' | 'original';
-
-function ModelToggle({
-  enabled,
-  onChange,
-  onSky,
-}: {
-  enabled: boolean;
-  onChange: (enabled: boolean) => void;
-  onSky: string;
-}): ReactElement {
-  const pale = onSky !== '#ffffff';
-  return (
-    <button
-      type="button"
-      aria-pressed={enabled}
-      aria-label="Forecast model"
-      onClick={() => onChange(!enabled)}
-      style={{
-        border: 'none',
-        cursor: 'pointer',
-        font: 'inherit',
-        padding: '5px 10px',
-        fontSize: 12,
-        fontWeight: 650,
-        borderRadius: 9,
-        background: enabled
-          ? (pale ? '#073642' : 'rgba(255,255,255,0.92)')
-          : (pale ? 'rgba(255,255,255,0.62)' : 'rgba(0,0,0,0.32)'),
-        color: enabled ? (pale ? '#f7f1e4' : '#121a2b') : onSky,
-      }}
-    >
-      Model
-    </button>
-  );
-}
-
-function ForecastToggle({
-  source,
-  onChange,
-  onSky,
-}: {
-  source: ForecastSource;
-  onChange: (source: ForecastSource) => void;
-  onSky: string;
-}): ReactElement {
-  const pale = onSky !== '#ffffff';
-  const items: { id: ForecastSource; label: string }[] = [
-    { id: 'corrected', label: 'Corrected' },
-    { id: 'original', label: 'Original' },
-  ];
-  return (
-    <div
-      role="group"
-      aria-label="Forecast"
-      style={{
-        display: 'flex',
-        borderRadius: 9,
-        overflow: 'hidden',
-        background: pale ? 'rgba(255,255,255,0.62)' : 'rgba(0,0,0,0.32)',
-      }}
-    >
-      {items.map((item) => {
-        const selected = source === item.id;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => onChange(item.id)}
-            style={{
-              border: 'none',
-              cursor: 'pointer',
-              font: 'inherit',
-              padding: '5px 10px',
-              fontSize: 12,
-              fontWeight: 650,
-              background: selected ? (pale ? '#073642' : 'rgba(255,255,255,0.92)') : 'transparent',
-              color: selected ? (pale ? '#f7f1e4' : '#121a2b') : onSky,
-            }}
-          >
-            {item.label}
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 type Detail =
@@ -568,16 +475,13 @@ function hourDayCaption(h: WxHour): string {
 }
 
 export function HomeV4({
-  s, units, windSpeedUnit, precipUnit, clockFormat, timeZone, colorScheme, showSunriseSunset, showMoonriseMoonset, warnings, original = null,
-  modelAvailable = false, modelEnabled = true, onModelChange,
+  s, units, windSpeedUnit, precipUnit, clockFormat, timeZone, colorScheme, showSunriseSunset, showMoonriseMoonset, warnings,
 }: HomeV4Props): ReactElement {
   const sky = applyScheme(computeSkyTheme(s.cond, s.sunriseMin, s.sunsetMin, s.nowMin), colorScheme);
   const theme = deriveV4Theme(sky);
   const [detail, setDetail] = useState<Detail | null>(null);
-  const [source, setSource] = useState<ForecastSource>('corrected');
-  const view = source === 'original' && original ? original : s;
   const hoursRef = useRef<HTMLDivElement>(null);
-  const hours = view.hourly.slice(0, HOURLY_VISIBLE);
+  const hours = s.hourly.slice(0, HOURLY_VISIBLE);
   const [dayInView, setDayInView] = useState(() => (hours[0] ? hourDayCaption(hours[0]) : ''));
 
   useLayoutEffect(() => {
@@ -611,7 +515,7 @@ export function HomeV4({
   const isSevere = !!s.severe;
   const narrative: Narrative = isSevere
     ? { headline: s.severe!.title, sub: s.severe!.sub }
-    : precipitationNarrative(hours, { clockFormat, timeZone, currentCondition: view.cond }) ?? conditionSpell(hours);
+    : precipitationNarrative(hours, { clockFormat, timeZone, currentCondition: s.cond }) ?? conditionSpell(hours);
   const curMm = hours[0]?.mm ?? 0;
 
   // hourly temp curve; sun and moon are lines on this same card
@@ -625,8 +529,8 @@ export function HomeV4({
   const mapY = (t: number) => 6 + ((tMax - t) / (tMax - tMin || 1)) * (SVG_H - 12);
 
   // 7-day range geometry
-  const allHi = view.daily.map((d) => d.hiC);
-  const allLo = view.daily.map((d) => d.loC);
+  const allHi = s.daily.map((d) => d.hiC);
+  const allLo = s.daily.map((d) => d.loC);
   const gLo = Math.min(...allLo) - 2;
   const gHi = Math.max(...allHi) + 2;
   const span = gHi - gLo;
@@ -692,7 +596,7 @@ export function HomeV4({
     ? hours.find((hour) => hour.at === detail.hour.at) ?? detail.hour
     : null;
   const detailDay = detail?.kind === 'day'
-    ? view.daily.find((day) => day.day === detail.day.day && day.dateNum === detail.day.dateNum) ?? detail.day
+    ? s.daily.find((day) => day.day === detail.day.day && day.dateNum === detail.day.dateNum) ?? detail.day
     : null;
   const sheetBg = theme.lightBg ? '#f6f1e6' : '#121a2b';
   const sheetFg = theme.lightBg ? '#073642' : '#e7f0ff';
@@ -724,9 +628,9 @@ export function HomeV4({
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, fontSize: 13, fontFamily: MONO }}>
-              <span style={{ color: theme.fgMuted }}>High {fmt(view.hiC)}</span>
+              <span style={{ color: theme.fgMuted }}>High {fmt(s.hiC)}</span>
               <span style={{ color: theme.fgDim }}>·</span>
-              <span style={{ color: theme.fgMuted }}>Low {fmt(view.loC)}</span>
+              <span style={{ color: theme.fgMuted }}>Low {fmt(s.loC)}</span>
             </div>
             <button
               type="button"
@@ -767,18 +671,8 @@ export function HomeV4({
       </div>
 
       <div className="v4-hours">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '16px 24px 8px' }}>
-        <div style={{ fontSize: 14, fontWeight: 650, letterSpacing: '-0.1px', color: theme.onSky }}>
-          Next 48 hours
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {modelAvailable && (
-            <ModelToggle enabled={modelEnabled} onChange={(enabled) => onModelChange?.(enabled)} onSky={theme.onSky} />
-          )}
-          {modelEnabled && original && (
-            <ForecastToggle source={view === original ? 'original' : 'corrected'} onChange={setSource} onSky={theme.onSky} />
-          )}
-        </div>
+      <div style={{ padding: '16px 24px 8px', fontSize: 14, fontWeight: 650, letterSpacing: '-0.1px', color: theme.onSky }}>
+        Next 48 hours
       </div>
 
       {/* hourly card with temp curve */}
@@ -866,13 +760,13 @@ export function HomeV4({
       {/* daily section header */}
       <div style={{ display: 'flex', alignItems: 'center', padding: '16px 24px 8px' }}>
         <div style={{ fontSize: 14, fontWeight: 650, letterSpacing: '-0.1px', color: theme.onSky }}>
-          {view.daily.length}-day forecast
+          {s.daily.length}-day forecast
         </div>
       </div>
 
       {/* daily card */}
       <div style={{ margin: '0 16px 8px', borderRadius: 14, overflow: 'hidden', ...theme.glass }}>
-        {view.daily.slice(0, 16).map((d, i, arr) => {
+        {s.daily.slice(0, 16).map((d, i, arr) => {
           const lp2 = ((d.loC - gLo) / span * 100).toFixed(1);
           const wp2 = ((d.hiC - d.loC) / span * 100).toFixed(1);
           return (

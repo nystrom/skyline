@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import type { WeatherData, UserSettings, WeatherWarning } from '../../types';
 import { adaptWeatherData } from './weatherAdapter';
-import { isInSwitzerland } from '../../services/weather/swissForecast';
 import { HomeMinimal } from './HomeMinimal';
 import { HomeAtmospheric } from './HomeAtmospheric';
 import { HomeBold } from './HomeBold';
@@ -14,10 +13,9 @@ interface Props {
   design: DesignVariant;
   colorScheme: 'light' | 'dark';
   onWarningTap?: (warnings: WeatherWarning[]) => void;
-  onSwissModel?: (enabled: boolean) => void;
 }
 
-export function DesignView({ weatherData, settings, design, colorScheme, onSwissModel }: Props) {
+export function DesignView({ weatherData, settings, design, colorScheme }: Props) {
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -25,10 +23,7 @@ export function DesignView({ weatherData, settings, design, colorScheme, onSwiss
     return () => window.clearInterval(id);
   }, []);
 
-  const modelOn = settings.swissModel !== false;
-  const shown = modelOn ? weatherData : (weatherData.official ?? weatherData);
-  const s = adaptWeatherData(shown, settings.clockFormat);
-  const original = modelOn && weatherData.official ? adaptWeatherData(weatherData.official, settings.clockFormat) : null;
+  const s = adaptWeatherData(weatherData, settings.clockFormat);
   const units = settings.tempUnit;
   const precipUnit = settings.precipUnit ?? 'mm/h';
   const windSpeedUnit = settings.windSpeedUnit ?? 'm/s';
@@ -48,15 +43,11 @@ export function DesignView({ weatherData, settings, design, colorScheme, onSwiss
           windSpeedUnit={windSpeedUnit}
           precipUnit={precipUnit}
           clockFormat={settings.clockFormat}
-          timeZone={shown.timeZone}
+          timeZone={weatherData.timeZone}
           colorScheme={colorScheme}
           showSunriseSunset={settings.showSunriseSunset}
           showMoonriseMoonset={settings.showMoonriseMoonset}
           warnings={weatherData.current.warnings ?? []}
-          original={original}
-          modelAvailable={isInSwitzerland(weatherData.lat, weatherData.lon)}
-          modelEnabled={settings.swissModel !== false}
-          onModelChange={onSwissModel}
         />
       );
   }

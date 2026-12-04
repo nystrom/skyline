@@ -73,12 +73,6 @@ export interface ProviderRawBundle {
   timeZone?: string;
   timeZoneOffsetMinutes?: number;
   warnings?: WeatherWarning[];
-  /** Provider hours and days from before the Swiss correction. */
-  official?: {
-    rawHourly: RawHourlySlot[];
-    dailyPoints: StandardDailyPoint[];
-    current: WeatherData['current'];
-  };
 }
 
 export interface ForecastBuildInput {

@@ -84,8 +84,6 @@ export interface WeatherData {
   forecastDayCount?: number;
   /** Days with enough observed (non-interpolated) hourly data from the chosen provider. */
   realForecastDayCount?: number;
-  /** Provider forecast before the Swiss correction. Absent outside Switzerland. */
-  official?: WeatherData;
 }
 
 export type WeatherProvider = 'auto' | 'openweather' | 'meteoswiss' | 'nws' | 'arpae';
@@ -120,8 +118,6 @@ export interface UserSettings {
   clockFormat: '12h' | '24h';
   showSunriseSunset: boolean;
   showMoonriseMoonset: boolean;
-  /** Apply the Swiss forecast correction. Ignored outside Switzerland. */
-  swissModel: boolean;
   /** Auto-refresh interval for forecasts (also used as in-memory cache TTL). */
   refreshIntervalMinutes: number;
   units: 'metric' | 'imperial'; // Kept for general fallback/compatibility
