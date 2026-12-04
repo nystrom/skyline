@@ -1,11 +1,20 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type Ref } from 'react';
+import { ArrowLeft, ArrowRight, ChevronRight } from 'lucide-react';
+import { SkyDialog } from '../SkyDialog';
+import { officialAlertsUrl } from '../../services/weather/warningsService';
 import type { WxDayForecast, WxHour, WxIconType, WxMarker, WxScenario } from './wxTypes';
 import { fmtTemp } from './wxUtils';
 import { precipitationNarrative } from './precipitationNarrative';
-import { convertWindSpeed } from '../../utils/unitConverter';
-import type { UserSettings, WeatherWarning } from '../../types';
+import { convertWindSpeed, formatShortDateAtLocation, formatTimeAtLocation } from '../../utils/unitConverter';
+import type { UserSettings, WeatherAlertStatus, WeatherWarning } from '../../types';
 
 const HOURLY_VISIBLE = 48;
+const HOUR_W = 46;
+const HOUR_STEP = 50;
+const TRACK_START = 12;
+const TEMP_CURVE_H = 26;
+const hourLeft = (i: number) => TRACK_START + i * HOUR_STEP;
+const hourCenter = (i: number) => hourLeft(i) + HOUR_W / 2;
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif';
 const MONO = '"SF Mono", "Menlo", ui-monospace, monospace';
 
@@ -421,7 +430,7 @@ function conditionWord(cond: string): string {
   return 'Clear';
 }
 
-function conditionSpell(hours: WxHour[]): Narrative {
+function conditionSpell(hours: WxHour[], clockFormat: UserSettings['clockFormat'], timeZone?: string, offsetMinutes?: number): Narrative {
   const window = hours.slice(0, 18);
   const first = window[0];
   if (!first) return { headline: 'No forecast available', sub: '' };
@@ -433,7 +442,7 @@ function conditionSpell(hours: WxHour[]): Narrative {
   }
   const until = window[end];
   const when = until
-    ? `until ${until.dayLabel === 'Tomorrow' ? 'tomorrow ' : ''}${until.label}`
+    ? `until ${formatTimeAtLocation(new Date(until.at), clockFormat, { timeZone, offsetMinutes })}${until.dayLabel === 'Tomorrow' ? ' tomorrow' : ''}`
     : 'for the next several hours';
   return { headline: `${start} ${when}`, sub: '' };
 }
@@ -448,6 +457,10 @@ export interface HomeV4Props {
   precipUnit: PrecipUnit;
   clockFormat: UserSettings['clockFormat'];
   timeZone?: string;
+  timeZoneOffsetMinutes?: number;
+  country: string;
+  alertStatus: WeatherAlertStatus;
+  currentConditionsRef?: Ref<HTMLDivElement>;
   colorScheme: 'light' | 'dark';
   showSunriseSunset: boolean;
   showMoonriseMoonset: boolean;
@@ -475,12 +488,19 @@ function hourDayCaption(h: WxHour): string {
 }
 
 export function HomeV4({
-  s, units, windSpeedUnit, precipUnit, clockFormat, timeZone, colorScheme, showSunriseSunset, showMoonriseMoonset, warnings,
+  s, units, windSpeedUnit, precipUnit, clockFormat, timeZone, timeZoneOffsetMinutes, country, alertStatus, currentConditionsRef,
+  colorScheme, showSunriseSunset, showMoonriseMoonset, warnings,
 }: HomeV4Props): ReactElement {
   const sky = applyScheme(computeSkyTheme(s.cond, s.sunriseMin, s.sunsetMin, s.nowMin), colorScheme);
   const theme = deriveV4Theme(sky);
   const [detail, setDetail] = useState<Detail | null>(null);
   const hoursRef = useRef<HTMLDivElement>(null);
+  const hourlyId = useId();
+  const curveId = useId();
+  const [scrollEdges, setScrollEdges] = useState({ start: true, end: false });
+  const [focusedHour, setFocusedHour] = useState(0);
+  const drag = useRef<{ x: number; scroll: number; active: boolean } | null>(null);
+  const suppressClick = useRef(false);
   const hours = s.hourly.slice(0, HOURLY_VISIBLE);
   const [dayInView, setDayInView] = useState(() => (hours[0] ? hourDayCaption(hours[0]) : ''));
 
@@ -501,32 +521,19 @@ export function HomeV4({
     };
   }, [theme.grad, sky.stops[0], sky.stops[1], sky.stops[2], sky.stops[3]]);
 
-  useEffect(() => {
-    if (!detail) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDetail(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [detail]);
-
   const fmt = (c: number) => `${fmtTemp(c, units)}°`;
 
   const isSevere = !!s.severe;
   const narrative: Narrative = isSevere
     ? { headline: s.severe!.title, sub: s.severe!.sub }
-    : precipitationNarrative(hours, { clockFormat, timeZone, currentCondition: s.cond }) ?? conditionSpell(hours);
+    : precipitationNarrative(hours, { clockFormat, timeZone, currentCondition: s.cond }) ?? conditionSpell(hours, clockFormat, timeZone, timeZoneOffsetMinutes);
   const curMm = hours[0]?.mm ?? 0;
 
   // hourly temp curve; sun and moon are lines on this same card
-  const HOUR_W = 72;
-  const GAP = 6;
-  const SVG_H = 48;
-  const TRACK_H = 156;
   const temps = hours.map((hour) => hour.t);
   const tMin = Math.min(...temps) - 1;
   const tMax = Math.max(...temps) + 1;
-  const mapY = (t: number) => 6 + ((tMax - t) / (tMax - tMin || 1)) * (SVG_H - 12);
+  const mapY = (t: number) => 6 + ((tMax - t) / (tMax - tMin || 1)) * (TEMP_CURVE_H - 12);
 
   // 7-day range geometry
   const allHi = s.daily.map((d) => d.hiC);
@@ -547,8 +554,6 @@ export function HomeV4({
     if (minutesFromNow <= 0 || minutesFromNow >= hourlyWindow) return [];
     return [{ ...marker, minutesFromNow }];
   });
-  const hourLeft = (i: number) => 16 + i * (HOUR_W + GAP);
-  const hourCenter = (i: number) => hourLeft(i) + HOUR_W / 2;
   const markerX = (at: number): number | null => {
     if (hours.length === 0) return null;
     const last = hours.length - 1;
@@ -567,6 +572,9 @@ export function HomeV4({
     const update = () => {
       const left = el.scrollLeft;
       const right = left + el.clientWidth;
+      const start = left <= 1;
+      const end = right >= el.scrollWidth - 1;
+      setScrollEdges((prev) => prev.start === start && prev.end === end ? prev : { start, end });
       const seen: string[] = [];
       for (let i = 0; i < hours.length; i++) {
         const x0 = hourLeft(i);
@@ -586,10 +594,27 @@ export function HomeV4({
       ro.disconnect();
     };
   }, [hoursKey]);
-  const trackW = Math.max(hourLeft(Math.max(hours.length - 1, 0)) + HOUR_W + 20, 1);
+  const trackW = hours.length ? hourLeft(hours.length - 1) + HOUR_W + TRACK_START : 0;
+  const lanes: number[] = [];
+  const markerLayout = markers.sort((a, b) => a.at - b.at).flatMap((marker) => {
+    const x = markerX(marker.at);
+    if (x == null) return [];
+    const labelX = Math.max(34, Math.min(trackW - 34, x));
+    let lane = lanes.findIndex((right) => right <= labelX - 34);
+    if (lane === -1) lane = lanes.length;
+    lanes[lane] = labelX + 34;
+    return [{ ...marker, x, labelX, lane }];
+  });
+  const scrollHours = (direction: -1 | 0 | 1) => {
+    const el = hoursRef.current;
+    if (!el) return;
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+    if (!direction) el.scrollTo({ left: 0, behavior });
+    else el.scrollBy({ left: direction * Math.max(1, Math.floor(el.clientWidth / HOUR_STEP) - 1) * HOUR_STEP, behavior });
+  };
   const tempPath = smoothPath(hours.map((hour, i) => [hourCenter(i), mapY(hour.t)]));
   const fillPath = hours.length > 0
-    ? `${tempPath} L ${hourCenter(hours.length - 1)} ${SVG_H} L ${hourCenter(0)} ${SVG_H} Z`
+    ? `${tempPath} L ${hourCenter(hours.length - 1)} ${TEMP_CURVE_H} L ${hourCenter(0)} ${TEMP_CURVE_H} Z`
     : '';
 
   const detailHour = detail?.kind === 'hour'
@@ -598,179 +623,161 @@ export function HomeV4({
   const detailDay = detail?.kind === 'day'
     ? s.daily.find((day) => day.day === detail.day.day && day.dateNum === detail.day.dateNum) ?? detail.day
     : null;
-  const sheetBg = theme.lightBg ? '#f6f1e6' : '#121a2b';
-  const sheetFg = theme.lightBg ? '#073642' : '#e7f0ff';
-  const sheetMuted = theme.lightBg ? 'rgba(7,54,66,0.72)' : 'rgba(231,240,255,0.78)';
+  const alertLink = officialAlertsUrl(country);
+  const alertStatusText = alertStatus === 'unavailable' ? 'Weather alerts unavailable.'
+    : alertStatus === 'partial' ? 'Some weather alert sources are unavailable.' : null;
+  const dateTime = (d: Date) => {
+    const tz = { timeZone, offsetMinutes: timeZoneOffsetMinutes };
+    return `${formatShortDateAtLocation(d, tz)} at ${formatTimeAtLocation(d, clockFormat, tz)}`;
+  };
 
   return (
-    <div className="v4-page" style={{
-      minHeight: '100dvh',
-      background: theme.grad,
-      fontFamily: FONT,
-      color: theme.fg,
-      paddingTop: 8,
-      paddingBottom: 'calc(96px + env(safe-area-inset-bottom))',
-      paddingLeft: 'env(safe-area-inset-left)',
-      paddingRight: 'env(safe-area-inset-right)',
-      WebkitFontSmoothing: 'antialiased',
-    }}>
-      <div className="v4-now">
-      {/* hero */}
-      <div style={{ padding: '10px 16px 0' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, borderRadius: 18, padding: '16px 20px', ...theme.glass }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-              <div className="v4-temp" style={{ fontSize: 100, fontWeight: 900, lineHeight: 1, letterSpacing: -5, color: theme.fg, fontVariantNumeric: 'tabular-nums' }}>
-                {fmtTemp(s.tempC, units)}
+    <div className="v4-page" style={{ fontFamily: FONT, color: theme.fg, '--v4-panel-text': theme.fg,
+      '--v4-panel-muted': theme.fgMuted, '--v4-control': theme.rangeBg, '--v4-heading': theme.onSky } as CSSProperties}>
+      <div className="v4-now" ref={currentConditionsRef}>
+        <h1 className="v4-section-heading">Current conditions</h1>
+        <div className="v4-current-card" style={theme.glass}>
+          <div className="v4-current-body">
+            <div className="v4-current-reading">
+              <div className="v4-temp-row">
+                <span className="v4-temp">{fmtTemp(s.tempC, units)}</span>
+                <span className="v4-temp-unit" style={{ color: theme.accentBlue }}>°{units}</span>
               </div>
-              <div style={{ fontSize: 30, fontWeight: 600, color: theme.accentBlue, marginTop: 12 }}>
-                °{units}
-              </div>
+              <div className="v4-high-low">High {fmt(s.hiC)} <span aria-hidden="true">·</span> Low {fmt(s.loC)}</div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, fontSize: 13, fontFamily: MONO }}>
-              <span style={{ color: theme.fgMuted }}>High {fmt(s.hiC)}</span>
-              <span style={{ color: theme.fgDim }}>·</span>
-              <span style={{ color: theme.fgMuted }}>Low {fmt(s.loC)}</span>
+            <div className="v4-current-icon">
+              {weatherIcon(s.cond, 64, theme.icon)}
+              <span>{s.condLabel}</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setDetail({ kind: 'summary' })}
-              style={{
-                marginTop: 10, padding: 0, border: 'none', background: 'transparent', color: theme.fg,
-                font: 'inherit', fontSize: 15, lineHeight: 1.35, textAlign: 'left', cursor: 'pointer', maxWidth: 220,
-              }}
-            >
-              {narrative.headline}
-              {narrative.sub ? <div style={{ marginTop: 4, color: theme.fgMuted, fontSize: 13 }}>{narrative.sub}</div> : null}
-            </button>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-            {weatherIcon(s.cond, 72, theme.icon)}
-            <div style={{ fontSize: 16, color: theme.fgMuted, letterSpacing: '-0.2px', textAlign: 'center' }}>
-              {s.condLabel}
-            </div>
+          <button type="button" className="v4-summary-button" aria-haspopup="dialog" onClick={(event) => {
+            event.currentTarget.focus();
+            setDetail({ kind: 'summary' });
+          }}>
+            <span>{narrative.headline}{narrative.sub && <small>{narrative.sub}</small>}</span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+          <div className="v4-current-stats" style={{ borderColor: theme.divider }}>
+            <span>Humidity <strong>{s.humidity}%</strong></span>
+            <span>Wind <WindArrow deg={windDeg} color={theme.fgMuted} size={16} /> <strong>{windText(s.windKmh / 3.6, windSpeedUnit)}</strong></span>
+            {curMm > 0 && <span>Precipitation <strong>{precipText(curMm, precipUnit)}</strong></span>}
           </div>
         </div>
       </div>
 
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 16, margin: '16px 16px 0',
-        padding: '12px 16px', borderRadius: 14, ...theme.glass, fontSize: 15, color: theme.fgMuted,
-      }}>
-        <span style={{ fontVariantNumeric: 'tabular-nums' }}>{s.humidity}%</span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <WindArrow deg={windDeg} color={theme.fgMuted} size={22} />
-          {windText(s.windKmh / 3.6, windSpeedUnit)}
-        </span>
-        {curMm > 0 && (
-          <span style={{ color: theme.accentBlue, fontVariantNumeric: 'tabular-nums' }}>
-            {precipText(curMm, precipUnit)}
-          </span>
-        )}
-      </div>
-      </div>
-
-      <div className="v4-hours">
-      <div style={{ padding: '16px 24px 8px', fontSize: 14, fontWeight: 650, letterSpacing: '-0.1px', color: theme.onSky }}>
-        Next 48 hours
-      </div>
-
-      {/* hourly card with temp curve */}
-      <div style={{ margin: '0 16px', borderRadius: 14, overflow: 'hidden', ...theme.glass }}>
-        <div style={{ padding: '10px 14px 8px', fontSize: 14, fontWeight: 650, letterSpacing: '-0.1px', color: theme.fg }}>
-          {dayInView}
-        </div>
-        <div style={{ position: 'relative' }}>
-        <div ref={hoursRef} className="scrollbar-none" style={{ overflowX: 'auto', overflowY: 'hidden' }}>
-          <div style={{ position: 'relative', width: trackW, height: TRACK_H }}>
-            <svg
-              width={trackW} height={SVG_H}
-              style={{ position: 'absolute', top: 28, left: 0, pointerEvents: 'none' }}
-            >
-              <defs>
-                <linearGradient id="v4sg" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={theme.curveFill} stopOpacity={0.38} />
-                  <stop offset="100%" stopColor={theme.curveFill} stopOpacity={0.04} />
-                </linearGradient>
-              </defs>
-              <path d={fillPath} fill="url(#v4sg)" />
-              <path d={tempPath} fill="none" stroke={theme.curveColor} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            {hours.map((h, i) => (
-              <button key={`h-${i}`} type="button" onClick={() => setDetail({ kind: 'hour', hour: h })} style={{
-                position: 'absolute', left: hourLeft(i), top: 6, width: HOUR_W, display: 'flex', flexDirection: 'column', alignItems: 'center',
-                background: 'transparent', border: 'none', color: 'inherit', font: 'inherit', cursor: 'pointer', padding: 0,
-              }}>
-                <div style={{ fontSize: 12, color: i === 0 ? theme.fg : theme.fgMuted, fontWeight: i === 0 ? 700 : 600, fontFamily: MONO }}>
-                  {i === 0 ? s.nowLabel : h.label}
-                </div>
-                <div style={{ marginTop: 28 }}>{weatherIcon(h.cond, 28, theme.icon)}</div>
-                <div style={{ fontSize: 16, fontWeight: 650, color: theme.fg, marginTop: 4 }}>{fmt(h.t)}</div>
-                <div style={{ fontSize: 11, color: theme.accentBlue, fontFamily: MONO, minHeight: 14 }}>
-                  {h.prob >= 15 ? `${h.prob}%` : ''}
-                </div>
-              </button>
-            ))}
-            {markers.map((m) => {
-              const x = markerX(m.at);
-              if (x == null) return null;
-              const color = m.kind === 'sunrise'
-                ? (theme.lightBg ? '#9a6000' : '#ffd166')
-                : m.kind === 'sunset'
-                  ? (theme.lightBg ? '#884000' : '#f4a62a')
-                  : m.kind === 'moonrise'
-                    ? (theme.lightBg ? '#1d4f91' : '#d5e4ff')
-                    : (theme.lightBg ? '#6d28d9' : '#e4c6ff');
-              const name = m.kind === 'sunrise' ? 'Sunrise' : m.kind === 'sunset' ? 'Sunset' : m.kind === 'moonrise' ? 'Moonrise' : 'Moonset';
-              const phaseLabel = m.moonPhase == null ? '' : `, ${moonPhaseName(m.moonPhase)}`;
-              const moonset = m.kind === 'moonset';
-              return (
-                <div key={`${m.kind}-${m.at}`} aria-label={`${name} ${m.label}${phaseLabel}`} style={{
-                  position: 'absolute', left: x, top: 0, bottom: 0, width: 0, pointerEvents: 'none', color, zIndex: 2,
-                }}>
-                  <div style={{
-                    position: 'absolute', left: 0, top: 36, bottom: 4, width: 2,
-                    transform: 'translateX(-1px)', borderRadius: 1,
-                    background: moonset
-                      ? `repeating-linear-gradient(to bottom, ${color} 0 5px, transparent 5px 9px)`
-                      : color,
-                  }} />
-                  <div style={{
-                    position: 'absolute', left: 0, top: 0, transform: 'translateX(-50%)',
-                    display: 'flex', flexDirection: 'column', alignItems: 'center',
-                    background: theme.glass.background, borderRadius: 8, padding: '1px 3px 2px',
-                  }}>
-                    {astroGlyph(m.kind, color, m.moonPhase ?? 0, m.southern ?? false)}
-                    <div style={{ fontSize: 10, fontFamily: MONO, fontWeight: 650, lineHeight: 1.1 }}>{m.label}</div>
-                  </div>
-                </div>
-              );
-            })}
+      <section className="v4-hours" aria-labelledby={`${hourlyId}-heading`}>
+        <h2 id={`${hourlyId}-heading`} className="v4-section-heading">Next 48 hours</h2>
+        <div className="v4-hour-card" style={theme.glass}>
+          <div className="v4-hour-toolbar">
+            <div className="v4-hour-caption">{dayInView || 'Hourly forecast unavailable'}</div>
+            {hours.length > 0 && <div className="v4-hour-controls" aria-label="Hourly navigation" role="group">
+              <button type="button" className="v4-now-button" aria-disabled={scrollEdges.start} aria-controls={hourlyId}
+                aria-label="Back to now" onClick={() => !scrollEdges.start && scrollHours(0)}>Now</button>
+              <button type="button" aria-label="Earlier hours" aria-disabled={scrollEdges.start} aria-controls={hourlyId}
+                onClick={() => !scrollEdges.start && scrollHours(-1)}><ArrowLeft size={17} aria-hidden="true" /></button>
+              <button type="button" aria-label="Later hours" aria-disabled={scrollEdges.end} aria-controls={hourlyId}
+                onClick={() => !scrollEdges.end && scrollHours(1)}><ArrowRight size={17} aria-hidden="true" /></button>
+            </div>}
           </div>
+          {hours.length > 0 && <div id={hourlyId} ref={hoursRef} className="v4-hour-scroll" tabIndex={0}
+            role="region" aria-label="Hourly forecast chart"
+            onPointerDown={(event) => {
+              suppressClick.current = false;
+              if (event.pointerType === 'mouse' && event.button === 0) {
+                drag.current = { x: event.clientX, scroll: event.currentTarget.scrollLeft, active: false };
+              }
+            }}
+            onPointerMove={(event) => {
+              const gesture = drag.current;
+              if (!gesture || event.pointerType !== 'mouse' || !(event.buttons & 1)) return;
+              const delta = gesture.x - event.clientX;
+              if (!gesture.active && Math.abs(delta) < 6) return;
+              if (!gesture.active) {
+                gesture.active = true;
+                suppressClick.current = true;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                event.currentTarget.dataset.dragging = '';
+              }
+              event.currentTarget.scrollLeft = gesture.scroll + delta;
+            }}
+            onPointerUp={(event) => { drag.current = null; delete event.currentTarget.dataset.dragging; }}
+            onLostPointerCapture={(event) => { drag.current = null; delete event.currentTarget.dataset.dragging; }}
+            onPointerCancel={(event) => { drag.current = null; delete event.currentTarget.dataset.dragging; }}
+            onClickCapture={(event) => {
+              if (event.detail !== 0 && suppressClick.current) { event.preventDefault(); event.stopPropagation(); }
+              suppressClick.current = false;
+            }}
+            onKeyDown={(event) => {
+              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+              event.preventDefault();
+              const el: HTMLDivElement = event.currentTarget;
+              if (event.target === el) {
+                if (event.key === 'Home') scrollHours(0);
+                else if (event.key === 'End') el.scrollLeft = el.scrollWidth;
+                else scrollHours(event.key === 'ArrowRight' ? 1 : -1);
+                return;
+              }
+              const next = event.key === 'Home' ? 0 : event.key === 'End' ? hours.length - 1 :
+                Math.max(0, Math.min(hours.length - 1, focusedHour + (event.key === 'ArrowRight' ? 1 : -1)));
+              const button = el.querySelector<HTMLElement>(`[data-hour-index="${next}"]`);
+              button?.focus({ preventScroll: true });
+              if (hourLeft(next) < el.scrollLeft) el.scrollLeft = hourLeft(next) - TRACK_START;
+              else if (hourLeft(next) + HOUR_W > el.scrollLeft + el.clientWidth) {
+                el.scrollLeft = hourLeft(next) + HOUR_W + TRACK_START - el.clientWidth;
+              }
+            }}>
+            <div className="v4-hour-track" style={{ width: trackW, height: lanes.length ? 108 + 25 * lanes.length : 104 }}>
+              <svg width={trackW} height={TEMP_CURVE_H} className="v4-temperature-curve" aria-hidden="true">
+                <defs>
+                  <linearGradient id={curveId} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={theme.curveFill} stopOpacity={0.38} />
+                    <stop offset="100%" stopColor={theme.curveFill} stopOpacity={0.04} />
+                  </linearGradient>
+                </defs>
+                <path d={fillPath} fill={`url(#${curveId})`} />
+                <path d={tempPath} fill="none" stroke={theme.curveColor} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              {hours.map((h, i) => (
+                <button key={h.at} type="button" className={`v4-hour-slot${i === 0 ? ' is-now' : ''}`} data-hour-index={i}
+                  aria-haspopup="dialog" tabIndex={i === focusedHour ? 0 : -1} onFocus={() => setFocusedHour(i)}
+                  aria-label={`${i === 0 ? 'Now, ' + s.nowLabel : h.dayLabel + ' ' + h.label}, ${fmt(h.t)}, ${COND_LABEL[h.cond] ?? h.cond}${h.prob >= 15 ? `, ${h.prob}% chance of precipitation` : ''}`}
+                  onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); setDetail({ kind: 'hour', hour: h }); }}
+                  style={{ left: hourLeft(i), width: HOUR_W }}>
+                  <span className="v4-hour-time">{i === 0 ? 'Now' : h.label}</span>
+                  {weatherIcon(h.cond, 23, theme.icon)}
+                  <strong>{fmt(h.t)}</strong>
+                  {h.prob >= 15 && <span className="v4-hour-precip" style={{ color: theme.accentBlue }}>{h.prob}%</span>}
+                </button>
+              ))}
+              {markerLayout.map((m) => {
+                const sun = m.kind === 'sunrise' || m.kind === 'sunset';
+                const color = sun ? (theme.lightBg ? '#884000' : '#ffd166') : (theme.lightBg ? '#1d4f91' : '#d5e4ff');
+                const name = { sunrise: 'Sunrise', sunset: 'Sunset', moonrise: 'Moonrise', moonset: 'Moonset' }[m.kind];
+                const phase = m.moonPhase == null ? '' : `, ${moonPhaseName(m.moonPhase)}`;
+                return <div key={`${m.kind}-${m.at}`}>
+                  <span className="v4-astro-tick" style={{ left: m.x, background: color }} />
+                  <span className="v4-astro-label" role="img" aria-label={`${name} ${m.label}${phase}`}
+                    style={{ left: m.labelX, top: 108 + m.lane * 25, color }}>
+                    {astroGlyph(m.kind, color, m.moonPhase ?? 0, m.southern ?? false)}{m.label}
+                  </span>
+                </div>;
+              })}
+            </div>
+          </div>}
         </div>
-        <div aria-hidden style={{
-          position: 'absolute', top: 0, right: 0, bottom: 0, width: 36, pointerEvents: 'none',
-          background: `linear-gradient(to right, transparent, ${theme.glass.background})`,
-        }} />
-        </div>
-      </div>
-      </div>
+      </section>
 
-      <div className="v4-days">
-      {/* daily section header */}
-      <div style={{ display: 'flex', alignItems: 'center', padding: '16px 24px 8px' }}>
-        <div style={{ fontSize: 14, fontWeight: 650, letterSpacing: '-0.1px', color: theme.onSky }}>
-          {s.daily.length}-day forecast
-        </div>
-      </div>
-
-      {/* daily card */}
-      <div style={{ margin: '0 16px 8px', borderRadius: 14, overflow: 'hidden', ...theme.glass }}>
+      <section className="v4-days" aria-label="Daily forecast">
+      <h2 className="v4-section-heading">{s.daily.length}-day forecast</h2>
+      <div className="v4-day-card" style={theme.glass}>
         {s.daily.slice(0, 16).map((d, i, arr) => {
           const lp2 = ((d.loC - gLo) / span * 100).toFixed(1);
           const wp2 = ((d.hiC - d.loC) / span * 100).toFixed(1);
           return (
-            <button key={i} type="button" onClick={() => setDetail({ kind: 'day', day: d })} style={{
+            <button key={i} type="button" className="v4-day-row" aria-haspopup="dialog" onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              setDetail({ kind: 'day', day: d });
+            }} style={{
               display: 'flex', alignItems: 'center', gap: 6, padding: '11px 14px', width: '100%',
               border: 'none', background: 'transparent', color: 'inherit', font: 'inherit', cursor: 'pointer', textAlign: 'left',
               borderBottom: i < arr.length - 1 ? `1px solid ${theme.divider}` : 'none',
@@ -785,79 +792,44 @@ export function HomeV4({
                 {d.prob >= 12 ? `${d.prob}%` : ''}
               </div>
               <div style={{ flex: 1 }} />
-              <div style={{ fontSize: 13, color: theme.fgMuted, fontFamily: MONO, width: 24, textAlign: 'right' }}>
+              <div style={{ fontSize: 13, color: theme.fgMuted, fontFamily: MONO, width: 24, textAlign: 'right', flexShrink: 0 }}>
                 {fmt(d.loC)}
               </div>
-              <div style={{ width: 56, height: 6, background: theme.rangeBg, borderRadius: 3, position: 'relative', overflow: 'hidden' }}>
+              <div style={{ width: 'clamp(36px, 14vw, 95px)', height: 6, background: theme.rangeBg, borderRadius: 3, position: 'relative', overflow: 'hidden' }}>
                 <div style={{ position: 'absolute', top: 0, height: '100%', borderRadius: 2, background: theme.barGrad, left: `${lp2}%`, width: `${wp2}%` }} />
               </div>
-              <div style={{ fontSize: 12.5, fontWeight: 500, color: theme.fg, fontFamily: MONO, width: 24 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 500, color: theme.fg, fontFamily: MONO, width: 28, flexShrink: 0 }}>
                 {fmt(d.hiC)}
               </div>
             </button>
           );
         })}
       </div>
-      </div>
+      </section>
 
       {detail && (
-        <div
-          onClick={() => setDetail(null)}
-          style={{
-            position: 'fixed', inset: 0, zIndex: 80,
-            background: 'rgba(0,0,0,0.48)',
-            display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            style={{
-              width: 'min(100%, 440px)',
-              background: sheetBg,
-              color: sheetFg,
-              borderRadius: '22px 22px 0 0',
-              padding: '14px 18px calc(18px + env(safe-area-inset-bottom))',
-              boxShadow: '0 -12px 40px rgba(0,0,0,0.28)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <div style={{ fontSize: 18, fontWeight: 650, letterSpacing: '-0.3px' }}>
-                {detail.kind === 'summary' ? 'Forecast' : detail.kind === 'hour' ? (detailHour?.label || 'Now') : `${detailDay?.day ?? ''} ${detailDay?.dateLabel ?? ''}`}
-              </div>
-              <button
-                type="button"
-                aria-label="Close"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => setDetail(null)}
-                style={{
-                  width: 44, height: 44, borderRadius: 14, border: 'none', cursor: 'pointer',
-                  background: theme.lightBg ? 'rgba(7,54,66,0.08)' : 'rgba(255,255,255,0.08)',
-                  color: sheetFg, fontSize: 22, lineHeight: 1,
-                }}
-              >
-                ×
-              </button>
-            </div>
+        <SkyDialog
+          title={detail.kind === 'summary' ? 'Forecast and alerts' : detail.kind === 'hour' && detailHour
+            ? `${detailHour.at === hours[0]?.at ? 'Now · ' + s.nowLabel : detailHour.dayLabel + ' · ' + detailHour.label}`
+            : `${detailDay?.day ?? ''} ${detailDay?.dateLabel ?? ''}`}
+          onClose={() => setDetail(null)}>
             {detail.kind === 'summary' && (
               <div style={{ paddingBottom: 8 }}>
                 <div style={{ fontSize: 16, lineHeight: 1.4 }}>{narrative.headline}</div>
-                {narrative.sub && <div style={{ marginTop: 6, color: sheetMuted, fontSize: 14 }}>{narrative.sub}</div>}
-                {warnings.length === 0 ? (
-                  <div style={{ marginTop: 12, color: sheetMuted, fontSize: 14 }}>No weather warnings.</div>
-                ) : (
+                {narrative.sub && <div style={{ marginTop: 6, color: 'var(--sky-muted)', fontSize: 14 }}>{narrative.sub}</div>}
+                {alertStatusText && <p className="v4-alert-note">{alertStatusText}{alertLink && <>{' '}<a href={alertLink} target="_blank" rel="noreferrer">Check official alerts</a></>}</p>}
+                {warnings.length === 0 ? (alertStatus === 'available' && <p className="v4-alert-note">No active weather warnings.</p>) : (
                   <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {warnings.map((w, i) => (
                       <div key={`${w.event}-${i}`}>
                         <div style={{ fontSize: 15, fontWeight: 650 }}>{w.event}</div>
-                        <div style={{ marginTop: 2, color: sheetMuted, fontSize: 13 }}>
-                          {w.starts.toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}
+                        <div style={{ marginTop: 2, color: 'var(--sky-muted)', fontSize: 13 }}>
+                          {dateTime(w.starts)}
                           {' – '}
-                          {w.ends.toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}
+                          {dateTime(w.ends)}
                         </div>
                         {w.description ? (
-                          <div style={{ marginTop: 4, color: sheetMuted, fontSize: 14, lineHeight: 1.4 }}>{w.description}</div>
+                          <div style={{ marginTop: 4, color: 'var(--sky-muted)', fontSize: 14, lineHeight: 1.4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{w.description}</div>
                         ) : null}
                       </div>
                     ))}
@@ -871,7 +843,7 @@ export function HomeV4({
                 <div>
                   <div style={{ fontSize: 16 }}>{COND_LABEL[detailHour.cond] ?? detailHour.cond}</div>
                   <div style={{ marginTop: 4, fontSize: 22, fontWeight: 650 }}>{fmt(detailHour.t)}</div>
-                  <div style={{ marginTop: 4, color: sheetMuted, fontSize: 14 }}>
+                  <div style={{ marginTop: 4, color: 'var(--sky-muted)', fontSize: 14 }}>
                     {detailHour.prob}% chance · {detailHour.mm > 0 ? precipText(detailHour.mm, precipUnit) : 'Dry'} · {windText(detailHour.windMs, windSpeedUnit)}
                   </div>
                 </div>
@@ -885,16 +857,14 @@ export function HomeV4({
                   <div style={{ marginTop: 4, fontSize: 18 }}>
                     High {fmt(detailDay.hiC)} · Low {fmt(detailDay.loC)}
                   </div>
-                  <div style={{ marginTop: 4, color: sheetMuted, fontSize: 14 }}>
+                  <div style={{ marginTop: 4, color: 'var(--sky-muted)', fontSize: 14 }}>
                     {detailDay.prob}% chance of precipitation
                   </div>
                 </div>
               </div>
             )}
-          </div>
-        </div>
+        </SkyDialog>
       )}
-
     </div>
   );
 }

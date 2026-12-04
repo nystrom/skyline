@@ -1,6 +1,6 @@
 import { WeatherData, WeatherTimelineEvent, DailyForecast } from '../../types';
 import { WeatherKind } from '../../services/weather/weatherKind';
-import { formatShortDateAtLocation, formatTimeAtLocation } from '../../utils/unitConverter';
+import { dayOfMonthAtLocation, formatShortDateAtLocation, formatTimeAtLocation } from '../../utils/unitConverter';
 import type { WxScenario, WxSky, WxHour, WxDayForecast, WxIconType, WxMarker, WxPrecip, WxSevere } from './wxTypes';
 import { intensityLabel } from './wxUtils';
 import { getMoonPhase } from '../../services/weather/moonUtils';
@@ -344,10 +344,10 @@ function hourlyStrip(
   return hourlyFromEvents(chosen, count, clockFormat, timeZone, rises, sets);
 }
 
-function dailyFromForecasts(daily: DailyForecast[]): WxDayForecast[] {
+function dailyFromForecasts(daily: DailyForecast[], timeZone?: string, offsetMinutes?: number): WxDayForecast[] {
   return daily.map((d) => ({
     day: d.dayName.slice(0, 3),
-    dateNum: d.date.getDate(),
+    dateNum: dayOfMonthAtLocation(d.date, { timeZone, offsetMinutes }),
     dateLabel: d.shortDate,
     cond: kindToIcon(d.kind, false),
     prob: d.precipProb,
@@ -363,7 +363,8 @@ export function adaptWeatherData(
 ): WxScenario {
   const now = new Date();
   const timeZone = data.timeZone;
-  const isNight = now.getHours() >= 21 || now.getHours() < 6;
+  const nowMin = zonedMinutes(now, timeZone);
+  const isNight = nowMin >= 21 * 60 || nowMin < 6 * 60;
   const todayEvents = data.daily[0]?.timelineEvents ?? [];
   const hourStart = hourFloor(now.getTime(), timeZone);
 
@@ -372,7 +373,7 @@ export function adaptWeatherData(
   const rises = multiDayEvents.flatMap((e) => e.type === 'sunrise' ? [e.time.getTime()] : []);
   const sets = multiDayEvents.flatMap((e) => e.type === 'sunset' ? [e.time.getTime()] : []);
   const hourly = hourlyStrip(allHourlyEvents, 48, now, clockFormat, timeZone, rises, sets);
-  const daily = dailyFromForecasts(data.daily);
+  const daily = dailyFromForecasts(data.daily, timeZone, data.timeZoneOffsetMinutes);
   const severe = buildSevere(data.current.warnings);
   const precipEvents = todayEvents.filter(
     (e) => (e.type === 'hourly_status' || e.type === 'now') && e.time.getTime() >= hourStart
@@ -404,7 +405,7 @@ export function adaptWeatherData(
     humidity: data.current.humidity,
     sunrise: formatTimeShort(data.current.sunriseTime, clockFormat, timeZone),
     sunset: formatTimeShort(data.current.sunsetTime, clockFormat, timeZone),
-    nowMin: zonedMinutes(now, timeZone),
+    nowMin,
     sunriseMin: zonedMinutes(data.current.sunriseTime, timeZone),
     sunsetMin: zonedMinutes(data.current.sunsetTime, timeZone),
     markers: astroMarkers(multiDayEvents, clockFormat, timeZone, data.lat),

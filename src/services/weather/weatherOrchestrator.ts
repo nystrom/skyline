@@ -19,7 +19,7 @@ import type { ProviderRawBundle, WeatherLocationInput } from './sharedTypes';
 import { fetchAllWarnings } from './warningsService';
 
 const weatherCache: Record<string, { data: WeatherFetchResult; timestamp: number }> = {};
-const inFlight = new Map<string, Promise<WeatherFetchResult>>();
+const inFlight = new Map<string, { promise: Promise<WeatherFetchResult>; signal?: AbortSignal }>();
 
 function cacheKey(location: SavedLocation, provider: ConcreteWeatherProvider): string {
   return `${location.lat.toFixed(4)},${location.lon.toFixed(4)},${provider}`;
@@ -122,7 +122,9 @@ export async function fetchWeatherForLocation(
   location: SavedLocation,
   settings: UserSettings,
   signal?: AbortSignal,
+  force = false,
 ): Promise<WeatherFetchResult> {
+  signal?.throwIfAborted();
   const cacheDurationMs = Math.min(120, Math.max(1, settings.refreshIntervalMinutes || 10)) * 60_000;
   const primary = resolveProvider(location.country, settings);
   const chain =
@@ -132,22 +134,23 @@ export async function fetchWeatherForLocation(
 
   const key = cacheKey(location, primary);
   const cached = weatherCache[key];
-  if (cached && Date.now() - cached.timestamp < cacheDurationMs) {
+  if (!force && cached && Date.now() - cached.timestamp < cacheDurationMs) {
     return { ...cached.data, source: 'cached' };
   }
 
   const existing = inFlight.get(key);
-  if (existing) return existing;
+  if (!force && existing && existing.signal === signal) return existing.promise;
 
   const promise = (async (): Promise<WeatherFetchResult> => {
     const locInput = toLocationInput(location);
-    const [settled, warnings] = await Promise.all([
+    const [settled, alerts] = await Promise.all([
       Promise.allSettled(
         chain.map((providerId) => fetchRawFromProvider(providerId, location, settings, signal))
       ),
-      fetchAllWarnings(locInput, settings, signal).catch(() => []),
+      fetchAllWarnings(locInput, settings, signal),
     ]);
 
+    signal?.throwIfAborted();
     const successful: { id: ConcreteWeatherProvider; bundle: ProviderRawBundle }[] = [];
     const errors: string[] = [];
 
@@ -177,7 +180,8 @@ export async function fetchWeatherForLocation(
       ...successful.filter((entry) => entry.id !== resolvedPrimaryId),
     ];
 
-    const result = buildMergedResult(resolvedPrimaryId, locInput, ordered, warnings);
+    const result = buildMergedResult(resolvedPrimaryId, locInput, ordered, alerts.warnings);
+    result.data.alertStatus = alerts.status;
 
     // Fallback should be silent in the UI (keep console warnings above).
     // Only surface warnings when the intended primary provider succeeded.
@@ -194,11 +198,11 @@ export async function fetchWeatherForLocation(
     return result;
   })();
 
-  inFlight.set(key, promise);
+  inFlight.set(key, { promise, signal });
   try {
     return await promise;
   } finally {
-    inFlight.delete(key);
+    if (inFlight.get(key)?.promise === promise) inFlight.delete(key);
   }
 }
 

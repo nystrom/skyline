@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+export type WeatherAlertStatus = 'available' | 'partial' | 'unavailable';
+
 export interface WeatherWarning {
   sender?: string;
   event: string;
@@ -79,6 +81,7 @@ export interface WeatherData {
     warnings?: WeatherWarning[];
   };
   daily: DailyForecast[];
+  alertStatus?: WeatherAlertStatus;
   resolvedProvider?: WeatherProvider;
   /** Calendar days shown after trimming to provider capacity. */
   forecastDayCount?: number;

@@ -48,7 +48,7 @@ export function convertPrecipAccum(
 const TIME_24H: Intl.DateTimeFormatOptions = {
   hour: '2-digit',
   minute: '2-digit',
-  hour12: false,
+  hourCycle: 'h23',
 };
 
 export function formatTime24(date: Date): string {
@@ -112,6 +112,11 @@ export function formatShortDateAtLocation(
     return toOffsetDate(date, opts.offsetMinutes).toLocaleDateString('en-US', { ...fmt, timeZone: 'UTC' });
   }
   return date.toLocaleDateString('en-US', fmt);
+}
+
+export function dayOfMonthAtLocation(date: Date, opts: { timeZone?: string; offsetMinutes?: number }): number {
+  if (!opts.timeZone && typeof opts.offsetMinutes === 'number') return toOffsetDate(date, opts.offsetMinutes).getUTCDate();
+  return Number(date.toLocaleDateString('en-US', { day: 'numeric', timeZone: opts.timeZone }));
 }
 
 export function formatDayKeyAtLocation(

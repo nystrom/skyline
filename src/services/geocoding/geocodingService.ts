@@ -9,6 +9,10 @@ import type { GeocodedLocation, SearchResult } from './types';
 
 const COORD_REGEX = /^(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)$/;
 
+export function isCoordinateQuery(query: string): boolean {
+  return COORD_REGEX.test(query.trim());
+}
+
 export type { GeocodedLocation, SearchResult } from './types';
 
 export async function searchLocations(
@@ -58,6 +62,9 @@ export async function geocodeLocation(
   if (coordMatch) {
     const lat = parseFloat(coordMatch[1]);
     const lon = parseFloat(coordMatch[2]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+      throw new Error('Enter a latitude from −90 to 90 and a longitude from −180 to 180.');
+    }
     let name = `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
     let country = 'GPS';
     const ow = apiKey ? createOpenWeatherGeocoding(apiKey) : null;

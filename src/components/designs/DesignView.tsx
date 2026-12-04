@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import type { WeatherData, UserSettings, WeatherWarning } from '../../types';
+import { useState, useEffect, type Ref } from 'react';
+import type { WeatherData, UserSettings } from '../../types';
 import { adaptWeatherData } from './weatherAdapter';
 import { HomeMinimal } from './HomeMinimal';
 import { HomeAtmospheric } from './HomeAtmospheric';
@@ -12,10 +12,10 @@ interface Props {
   settings: UserSettings;
   design: DesignVariant;
   colorScheme: 'light' | 'dark';
-  onWarningTap?: (warnings: WeatherWarning[]) => void;
+  currentConditionsRef?: Ref<HTMLDivElement>;
 }
 
-export function DesignView({ weatherData, settings, design, colorScheme }: Props) {
+export function DesignView({ weatherData, settings, design, colorScheme, currentConditionsRef }: Props) {
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -44,6 +44,10 @@ export function DesignView({ weatherData, settings, design, colorScheme }: Props
           precipUnit={precipUnit}
           clockFormat={settings.clockFormat}
           timeZone={weatherData.timeZone}
+          timeZoneOffsetMinutes={weatherData.timeZoneOffsetMinutes}
+          country={weatherData.country}
+          alertStatus={weatherData.alertStatus ?? 'unavailable'}
+          currentConditionsRef={currentConditionsRef}
           colorScheme={colorScheme}
           showSunriseSunset={settings.showSunriseSunset}
           showMoonriseMoonset={settings.showMoonriseMoonset}

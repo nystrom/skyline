@@ -11,7 +11,7 @@ export const openMeteoGeocoding: GeocodingProvider = {
     const openMeteoGeoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=en&format=json`;
     const res = await fetchWithRateLimit('open_meteo_geocoding', openMeteoGeoUrl, { signal });
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-    if (!res.ok) return [];
+    if (!res.ok) throw new Error('Location search is unavailable. Try again.');
     const data = await res.json();
     if (!data.results || !Array.isArray(data.results)) return [];
     return data.results.map((result: { latitude: number; longitude: number; name: string; country_code?: string; country?: string; admin1?: string }) => ({
