@@ -5,6 +5,7 @@
 
 import type { UserSettings, WeatherAlertStatus, WeatherWarning } from '../../types';
 import { fetchWithRateLimit } from '../http';
+import { fetchCanadaWarnings, fetchDwdWarnings, fetchIrishWarnings, fetchPortugalWarnings, mapSeverityString } from './regionalWarnings';
 import type { WeatherLocationInput } from './sharedTypes';
 
 // A whitelist of European countries that Meteoalarm supports.
@@ -19,17 +20,13 @@ export function officialAlertsUrl(country: string | undefined): string | undefin
   const code = country?.toUpperCase() ?? '';
   if (code === 'CH') return 'https://www.meteoswiss.admin.ch/weather/hazards.html';
   if (code === 'US') return 'https://www.weather.gov/alerts';
+  if (code === 'DE') return 'https://www.dwd.de/DE/wetter/warnungen/warnungen_node.html';
+  if (code === 'CA') return 'https://weather.gc.ca/warnings/index_e.html';
+  if (code === 'IE') return 'https://www.met.ie/warnings';
+  if (code === 'GB' || code === 'UK') return 'https://www.metoffice.gov.uk/weather/warnings-and-advice/uk-warnings';
+  if (code === 'PT') return 'https://www.ipma.pt/en/otempo/prev-sam/';
+  if (code === 'ES') return 'https://www.aemet.es/en/eltiempo/prediccion/avisos';
   return EUROPEAN_COUNTRIES.has(code) ? 'https://www.meteoalarm.org/en/live/' : undefined;
-}
-
-function mapSeverityString(severityStr?: string): WeatherWarning['severity'] {
-  if (!severityStr) return 'unknown';
-  const s = severityStr.toLowerCase().trim();
-  if (s.includes('minor') || s.includes('yellow')) return 'minor';
-  if (s.includes('moderate') || s.includes('orange')) return 'moderate';
-  if (s.includes('severe') || s.includes('high')) return 'severe';
-  if (s.includes('extreme') || s.includes('red') || s.includes('critical') || s.includes('violet')) return 'extreme';
-  return 'unknown';
 }
 
 /**
@@ -201,16 +198,21 @@ export async function fetchAllWarnings(
     fetchNWSWarnings(location, signal),
     fetchOpenWeatherWarnings(location, settings.apiKey, signal),
     fetchMeteoalarmWarnings(location, signal),
+    fetchDwdWarnings(location, signal),
+    fetchCanadaWarnings(location, signal),
+    fetchIrishWarnings(location, signal),
+    fetchPortugalWarnings(location, signal),
   ]);
   const available = results.filter((r) => r.status === 'fulfilled' && r.value !== null);
   const unavailable = results.some((r) => r.status === 'rejected');
   const status = available.length === 0 ? 'unavailable' : unavailable ? 'partial' : 'available';
   const seen = new Set<string>();
+  const now = Date.now();
   const warnings = results.flatMap((r) => r.status === 'fulfilled' ? r.value ?? [] : []).filter((w) => {
     const key = `${w.sender}:${w.event}:${w.starts.getTime()}:${w.ends.getTime()}`;
     if (seen.has(key)) return false;
     seen.add(key);
-    return Number.isFinite(w.starts.getTime()) && Number.isFinite(w.ends.getTime());
+    return Number.isFinite(w.starts.getTime()) && w.ends.getTime() > now && w.ends > w.starts;
   });
   return { warnings, status };
 }

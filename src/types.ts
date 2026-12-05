@@ -82,6 +82,8 @@ export interface WeatherData {
   };
   daily: DailyForecast[];
   alertStatus?: WeatherAlertStatus;
+  /** Active and upcoming warnings from every applicable alert feed. */
+  alerts?: WeatherWarning[];
   resolvedProvider?: WeatherProvider;
   /** Sources that contributed data to the forecast, primary first. */
   forecastProviders?: ForecastProvider[];
@@ -92,7 +94,8 @@ export interface WeatherData {
 }
 
 export type ForecastProvider = 'openweather' | 'meteoswiss' | 'italiameteo' | 'nws' | 'arpae'
-  | 'meteofrance' | 'dwd' | 'ukmetoffice' | 'eccc' | 'jma' | 'metnorway' | 'ecmwf' | 'noaahrrr';
+  | 'meteofrance' | 'dwd' | 'ukmetoffice' | 'eccc' | 'jma' | 'metnorway' | 'ecmwf' | 'noaahrrr'
+  | 'meteireann' | 'geosphere' | 'dwdeurope' | 'knmi';
 export type WeatherProvider = 'auto' | ForecastProvider;
 
 export interface SavedLocation {

@@ -18,7 +18,9 @@ export function ForecastCredits({ weather }: { weather: WeatherData }) {
           <a href={providerCatalog[id].href}>{providerCatalog[id].label}</a>
         </span>
       ))}
-      {creditsOpenMeteo && <>{' · '}<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>{' · Combined and formatted by Skyline'}</>}
+      {creditsOpenMeteo && <>{' · '}<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></>}
+      {sources.includes('meteireann') && <>{' · '}<a href="https://www.met.ie/cms/assets/uploads/2018/05/Met-%C3%89ireann-Open-Data-Custom-Licence_Final.odt">Met Éireann Open Data Licence</a></>}
+      {(creditsOpenMeteo || sources.includes('meteireann')) && ' · Combined and formatted by Skyline'}
     </footer>
   );
 }

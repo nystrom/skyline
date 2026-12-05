@@ -64,6 +64,7 @@ export interface RawHourlySlot extends ForecastProvenance {
 }
 
 export interface WeatherLocationInput {
+  state?: string;
   lat: number;
   lon: number;
   label: string;
@@ -72,6 +73,8 @@ export interface WeatherLocationInput {
 
 export interface ProviderRawBundle {
   supportingProviders?: ForecastProvider[];
+  /** If the first point is still in the future, use another provider for current conditions. */
+  currentValidAt?: Date;
   rawHourly: RawHourlySlot[];
   dailyPoints: StandardDailyPoint[];
   currentTemp: number;

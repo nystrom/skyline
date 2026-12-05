@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { getWeatherProvider } from '../src/services/weather/providerRegistry';
+import { fetchAllWarnings } from '../src/services/weather/warningsService';
 import type { SavedLocation, UserSettings } from '../src/types';
 import { fetchWeatherForLocation, resolveProvider } from '../src/services/weather/weatherOrchestrator';
 
@@ -37,6 +39,14 @@ test('Auto selects regional providers regardless of OpenWeather credentials; exp
     assert.equal(resolveProvider('ch', auto), 'meteoswiss');
     assert.equal(resolveProvider('IT', auto), 'italiameteo');
     assert.equal(resolveProvider('US', auto), 'nws');
+    const extended = {
+      GB: 'ukmetoffice', UK: 'ukmetoffice', IE: 'meteireann', FR: 'meteofrance', DE: 'dwd',
+      CA: 'eccc', AT: 'geosphere', ES: 'dwdeurope', PT: 'dwdeurope', NL: 'knmi',
+    };
+    for (const [country, provider] of Object.entries(extended)) {
+      assert.equal(resolveProvider(country, auto), provider);
+    }
+    assert.equal(resolveProvider('AT', { ...auto, provider: 'ecmwf' }), 'ecmwf');
     assert.equal(resolveProvider('IT', { ...auto, provider: 'arpae' }), 'arpae');
   }
 });
@@ -80,4 +90,44 @@ test('Auto preserves the regional forecast and appends only available days; empt
   assert.equal(fallback.data.current.temp, 8);
   assert.deepEqual(fallback.data.forecastProviders, ['arpae']);
   assert.equal(fallback.data.daily.length, 12);
+});
+
+
+test('an empty primary alert feed does not hide an upcoming fallback alert', async (t) => {
+  const berlin = { id: 'berlin', label: 'Berlin', country: 'DE', lat: 52.52, lon: 13.405 };
+  const now = Math.floor(Date.now() / 1000);
+  const configured = { ...settings, apiKey: '1234567890abcdef1234567890abcdef' };
+  t.mock.method(getWeatherProvider('openweather'), 'fetchRaw', async () => { throw new Error('Forecast unavailable'); });
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = new URL(input);
+    if (url.hostname === 'api.open-meteo.com') return Response.json(forecast(5, 8, 30));
+    if (url.hostname === 'maps.dwd.de') return Response.json({ features: [] });
+    if (url.pathname === '/data/3.0/onecall') return Response.json({ alerts: [
+      { sender_name: 'Fallback weather agency', event: 'Ice warning', start: now + 3600, end: now + 7200 },
+      { sender_name: 'Fallback weather agency', event: 'Expired warning', start: now - 7200, end: now - 3600 },
+    ] });
+    return new Response(null, { status: 404 });
+  });
+  const result = await fetchWeatherForLocation(berlin, configured, undefined, true);
+  assert.equal(result.resolvedProvider, 'dwd');
+  assert.deepEqual(result.data.alerts?.map(({ event }) => event), ['Ice warning']);
+  assert.equal(result.data.current.warnings, undefined);
+  assert.equal(result.data.alertStatus, 'partial');
+});
+
+test('official local alerts are matched to the forecast coordinates', async (t) => {
+  const toronto = { label: 'Toronto', country: 'CA', lat: 43.65, lon: -79.38 };
+  const rectangle = (x: number) => ({ type: 'Polygon', coordinates: [[[x, 43], [x + 1, 43], [x + 1, 44], [x, 44], [x, 43]]] });
+  const valid = new Date(Date.now() - 3600000).toISOString();
+  const expiration = new Date(Date.now() + 3600000).toISOString();
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    assert.equal(new URL(input).hostname, 'api.weather.gc.ca');
+    return Response.json({ features: [
+      { geometry: rectangle(-80), properties: { alert_name_en: 'Freezing rain warning', validity_datetime: valid, expiration_datetime: expiration } },
+      { geometry: rectangle(-78), properties: { alert_name_en: 'Elsewhere', validity_datetime: valid, expiration_datetime: expiration } },
+    ] });
+  });
+  const result = await fetchAllWarnings(toronto, settings);
+  assert.equal(result.status, 'available');
+  assert.deepEqual(result.warnings.map(({ event }) => event), ['Freezing rain warning']);
 });

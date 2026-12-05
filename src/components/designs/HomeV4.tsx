@@ -654,7 +654,9 @@ export function HomeV4({
             event.currentTarget.focus();
             setDetail({ kind: 'summary' });
           }}>
-            <span>{narrative.headline}{narrative.sub && <small>{narrative.sub}</small>}</span>
+            <span>{narrative.headline}{narrative.sub && <small>{narrative.sub}</small>}
+              {!s.severe && warnings.length > 0 && <small>{warnings.length} weather {warnings.length === 1 ? 'alert' : 'alerts'}</small>}
+            </span>
             <ChevronRight size={18} aria-hidden="true" />
           </button>
           <div className="v4-current-stats" style={{ borderColor: theme.divider }}>
@@ -824,6 +826,7 @@ export function HomeV4({
                       <div key={`${w.event}-${i}`}>
                         <div style={{ fontSize: 15, fontWeight: 650 }}>{w.event}</div>
                         <div style={{ marginTop: 2, color: 'var(--sky-muted)', fontSize: 13 }}>
+                          {w.sender && <>{w.sender}{' · '}</>}
                           {dateTime(w.starts)}
                           {' – '}
                           {dateTime(w.ends)}

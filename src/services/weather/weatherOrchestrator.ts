@@ -26,17 +26,20 @@ function cacheKey(location: SavedLocation, provider: ConcreteWeatherProvider): s
   return `${location.lat.toFixed(4)},${location.lon.toFixed(4)},${provider}`;
 }
 
+const regionalForecasts = new Map<string, ConcreteWeatherProvider>([
+  ['CH', 'meteoswiss'], ['IT', 'italiameteo'], ['US', 'nws'],
+  ['GB', 'ukmetoffice'], ['UK', 'ukmetoffice'], ['IE', 'meteireann'],
+  ['FR', 'meteofrance'], ['DE', 'dwd'], ['CA', 'eccc'], ['AT', 'geosphere'],
+  ['ES', 'dwdeurope'], ['PT', 'dwdeurope'], ['NL', 'knmi'],
+]);
+
 export function resolveProvider(
   country: string | undefined,
   settings: UserSettings
 ): ConcreteWeatherProvider {
-  if (settings.provider !== 'auto') {
-    return settings.provider;
-  }
-  const c = country?.trim().toUpperCase();
-  if (c === 'CH') return 'meteoswiss';
-  if (c === 'IT') return 'italiameteo';
-  if (c === 'US') return 'nws';
+  if (settings.provider !== 'auto') return settings.provider;
+  const regional = country && regionalForecasts.get(country.trim().toUpperCase());
+  if (regional) return regional;
   if (settings.apiKey && isApiKeyValid(settings.apiKey)) return 'openweather';
   return 'arpae';
 }
@@ -65,6 +68,7 @@ function toLocationInput(loc: SavedLocation): WeatherLocationInput {
     lon: loc.lon,
     label: loc.label,
     country: loc.country,
+    state: loc.state,
   };
 }
 
@@ -92,6 +96,9 @@ function buildMergedResult(
   consolidatedWarnings?: WeatherWarning[]
 ): WeatherFetchResult {
   const primaryBundle = ordered[0].bundle;
+  const now = Date.now();
+  const currentEntry = ordered.find(({ bundle }) => !bundle.currentValidAt || bundle.currentValidAt.getTime() <= now)
+    ?? ordered[0];
   const mergedHourly = mergeRawHourlyLayers(ordered.map(({ id, bundle }) =>
     bundle.rawHourly.map((slot) => ({ ...slot, provider: id }))));
   const mergedDaily = mergeDailyLayers(
@@ -102,8 +109,8 @@ function buildMergedResult(
 
   const { data } = buildForecast({
     location,
-    currentTemp: primaryBundle.currentTemp,
-    current: primaryBundle.current,
+    currentTemp: currentEntry.bundle.currentTemp,
+    current: currentEntry.bundle.current,
     rawHourly: mergedHourly,
     dailyPoints: mergedDaily,
     targetDays: TARGET_FORECAST_DAYS,
@@ -114,7 +121,7 @@ function buildMergedResult(
 
   const tz = { timeZone: data.timeZone, offsetMinutes: data.timeZoneOffsetMinutes };
   const shownDates = new Set(data.daily.map(({ date }) => formatDayKeyAtLocation(date, tz)));
-  const contributors = new Set<ConcreteWeatherProvider>([primaryId]);
+  const contributors = new Set<ConcreteWeatherProvider>([currentEntry.id]);
   const addSources = ({ provider, precipProbProvider }: Pick<ProviderRawBundle['rawHourly'][number], 'provider' | 'precipProbProvider'>) => {
     if (provider) contributors.add(provider);
     if (precipProbProvider) contributors.add(precipProbProvider);
@@ -200,6 +207,7 @@ export async function fetchWeatherForLocation(
 
     const result = buildMergedResult(resolvedPrimaryId, locInput, ordered, alerts.warnings);
     result.data.alertStatus = alerts.status;
+    result.data.alerts = alerts.warnings;
 
     // Fallback should be silent in the UI (keep console warnings above).
     // Only surface warnings when the intended primary provider succeeded.

@@ -51,7 +51,7 @@ export function DesignView({ weatherData, settings, design, colorScheme, current
           colorScheme={colorScheme}
           showSunriseSunset={settings.showSunriseSunset}
           showMoonriseMoonset={settings.showMoonriseMoonset}
-          warnings={weatherData.current.warnings ?? []}
+          warnings={weatherData.alerts ?? weatherData.current.warnings ?? []}
         />
       );
   }
