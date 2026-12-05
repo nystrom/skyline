@@ -345,6 +345,11 @@ html:has(.sky-dialog[open]) { overflow: hidden; }
 .v4-astro-tick { position: absolute; width: 1px; top: 101px; height: 6px; opacity: 0.55; pointer-events: none; }
 .v4-astro-label { position: absolute; transform: translateX(-50%); display: flex; align-items: center; gap: 3px; font-size: 10px; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
 .v4-day-card { overflow: hidden; }
+.v4-day-parts { display: flex; gap: 2px; flex-shrink: 0; }
+.v4-day-part { width: 26px; display: inline-flex; justify-content: center; align-items: center; }
+.v4-day-head { display: flex; align-items: center; gap: 6px; padding: 7px 14px 5px; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; }
+.v4-day-head-label { width: 78px; flex-shrink: 0; }
+.v4-day-head .v4-day-part { overflow: visible; white-space: nowrap; }
 .v4-day-row:focus-visible { outline-offset: -3px; }
 .v4-alert-note { margin-top: 11px; color: var(--sky-muted); font-size: 14px; }
 .v4-alert-note a { color: var(--sky-accent); text-decoration: underline; }

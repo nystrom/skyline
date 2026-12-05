@@ -1,7 +1,7 @@
 import { WeatherData, WeatherTimelineEvent, DailyForecast } from '../../types';
 import { WeatherKind } from '../../services/weather/weatherKind';
 import { dayOfMonthAtLocation, formatShortDateAtLocation, formatTimeAtLocation } from '../../utils/unitConverter';
-import type { WxScenario, WxSky, WxHour, WxDayForecast, WxIconType, WxMarker, WxPrecip, WxSevere } from './wxTypes';
+import type { WxScenario, WxSky, WxHour, WxDayForecast, WxDayPart, WxIconType, WxMarker, WxPrecip, WxSevere } from './wxTypes';
 import { intensityLabel } from './wxUtils';
 import { getMoonPhase } from '../../services/weather/moonUtils';
 
@@ -344,12 +344,47 @@ function hourlyStrip(
   return hourlyFromEvents(chosen, count, clockFormat, timeZone, rises, sets);
 }
 
+const DAY_PARTS: { part: WxDayPart; from: number; to: number }[] = [
+  { part: 'morning', from: 6, to: 12 },
+  { part: 'afternoon', from: 12, to: 18 },
+  { part: 'night', from: 18, to: 24 },
+];
+const PRECIP_ICONS = new Set<WxIconType>(['rain', 'heavy', 'storm', 'snow']);
+const ICON_SEVERITY: WxIconType[] = ['storm', 'snow', 'heavy', 'rain'];
+
+/** Precipitation wins when it covers at least a third of the window; otherwise the most common condition. */
+export function pickPartIcon(icons: WxIconType[]): WxIconType | undefined {
+  if (icons.length === 0) return undefined;
+  const wetCount = icons.filter((i) => PRECIP_ICONS.has(i)).length;
+  if (wetCount >= icons.length / 3) return ICON_SEVERITY.find((icon) => icons.includes(icon));
+  const counts = new Map<WxIconType, number>();
+  for (const icon of icons) counts.set(icon, (counts.get(icon) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+}
+
+function dayParts(events: WeatherTimelineEvent[], timeZone?: string): WxDayForecast['parts'] {
+  const parts: WxDayForecast['parts'] = {};
+  const hourly = events.filter((e) => e.type === 'hourly_status' || e.type === 'now');
+  for (const { part, from, to } of DAY_PARTS) {
+    const icons = hourly
+      .filter((e) => {
+        const hour = Math.floor(zonedMinutes(e.time, timeZone) / 60);
+        return hour >= from && hour < to;
+      })
+      .map((e) => kindToIcon(e.kind, part === 'night'));
+    const icon = pickPartIcon(icons);
+    if (icon) parts[part] = icon;
+  }
+  return parts;
+}
+
 function dailyFromForecasts(daily: DailyForecast[], timeZone?: string, offsetMinutes?: number): WxDayForecast[] {
   return daily.map((d) => ({
     day: d.dayName.slice(0, 3),
     dateNum: dayOfMonthAtLocation(d.date, { timeZone, offsetMinutes }),
     dateLabel: d.shortDate,
     cond: kindToIcon(d.kind, false),
+    parts: dayParts(d.timelineEvents, timeZone),
     prob: d.precipProb,
     hiC: d.tempMax,
     loC: d.tempMin,
