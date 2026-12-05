@@ -34,11 +34,15 @@ export interface WxHour {
   intensity: string | null;
 }
 
+export type WxDayPart = 'morning' | 'afternoon' | 'night';
+
 export interface WxDayForecast {
   day: string;
   dateNum: number;
   dateLabel: string;
   cond: WxIconType;
+  /** Representative condition per part of the day (local time); absent when no hourly data covers it. */
+  parts: Partial<Record<WxDayPart, WxIconType>>;
   prob: number;
   hiC: number;
   loC: number;

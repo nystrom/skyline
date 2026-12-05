@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type Reac
 import { ArrowLeft, ArrowRight, ChevronRight } from 'lucide-react';
 import { SkyDialog } from '../SkyDialog';
 import { officialAlertsUrl } from '../../services/weather/warningsService';
-import type { WxDayForecast, WxHour, WxIconType, WxMarker, WxScenario } from './wxTypes';
+import type { WxDayForecast, WxDayPart, WxHour, WxIconType, WxMarker, WxScenario } from './wxTypes';
 import { fmtTemp } from './wxUtils';
 import { precipitationNarrative } from './precipitationNarrative';
 import { convertWindSpeed, formatShortDateAtLocation, formatTimeAtLocation } from '../../utils/unitConverter';
@@ -17,6 +17,12 @@ const hourLeft = (i: number) => TRACK_START + i * HOUR_STEP;
 const hourCenter = (i: number) => hourLeft(i) + HOUR_W / 2;
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif';
 const MONO = '"SF Mono", "Menlo", ui-monospace, monospace';
+
+const DAY_PART_COLUMNS: { part: WxDayPart; label: string; short: string }[] = [
+  { part: 'morning', label: 'Morning', short: 'AM' },
+  { part: 'afternoon', label: 'Afternoon', short: 'PM' },
+  { part: 'night', label: 'Night', short: 'Night' },
+];
 
 const COND_LABEL: Record<string, string> = {
   clear: 'Clear', 'clear-night': 'Clear', partly: 'Partly cloudy', 'partly-night': 'Partly cloudy',
@@ -772,6 +778,12 @@ export function HomeV4({
       <section className="v4-days" aria-label="Daily forecast">
       <h2 className="v4-section-heading">{s.daily.length}-day forecast</h2>
       <div className="v4-day-card" style={theme.glass}>
+        <div className="v4-day-head" aria-hidden="true" style={{ color: theme.fgDim, borderBottom: `1px solid ${theme.divider}` }}>
+          <div className="v4-day-head-label" />
+          <div className="v4-day-parts">
+            {DAY_PART_COLUMNS.map(({ part, short }) => <span key={part} className="v4-day-part">{short}</span>)}
+          </div>
+        </div>
         {s.daily.slice(0, 16).map((d, i, arr) => {
           const lp2 = ((d.loC - gLo) / span * 100).toFixed(1);
           const wp2 = ((d.hiC - d.loC) / span * 100).toFixed(1);
@@ -787,8 +799,16 @@ export function HomeV4({
               <div style={{ fontSize: 14, fontWeight: i === 0 ? 600 : 400, color: theme.fg, width: 78, flexShrink: 0 }}>
                 {d.day} {d.dateNum}
               </div>
-              <div style={{ width: 24, display: 'flex', justifyContent: 'center', flexShrink: 0 }}>
-                {weatherIcon(d.cond, 28, theme.icon)}
+              <div className="v4-day-parts">
+                {DAY_PART_COLUMNS.map(({ part, label }) => {
+                  const cond = d.parts[part];
+                  return (
+                    <span key={part} className="v4-day-part" role="img"
+                      aria-label={`${label}: ${cond ? COND_LABEL[cond] ?? cond : 'no data'}`} title={`${label}: ${cond ? COND_LABEL[cond] ?? cond : 'no data'}`}>
+                      {cond ? weatherIcon(cond, 24, theme.icon) : <span style={{ color: theme.fgDim }}>–</span>}
+                    </span>
+                  );
+                })}
               </div>
               <div style={{ fontSize: 10.5, color: d.prob < 12 ? theme.fgDim : theme.accentBlue, fontFamily: MONO, width: 30, textAlign: 'right', flexShrink: 0 }}>
                 {d.prob >= 12 ? `${d.prob}%` : ''}
