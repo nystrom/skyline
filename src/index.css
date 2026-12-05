@@ -271,6 +271,8 @@ html:has(.sky-dialog[open]) { overflow: hidden; }
 .sky-setting-row select, .sky-settings-key input { padding: 7px 9px; border: 1px solid var(--sky-border-2); border-radius: 8px; background: var(--sky-surface); }
 .sky-setting-row input[type='checkbox'] { width: 19px; height: 19px; margin-right: 5px; accent-color: var(--sky-accent); }
 .sky-settings-key { display: grid; gap: 6px; font-size: 15px; margin-block: 6px; }
+.sky-settings-key-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.sky-settings-key-row input { min-width: 0; }
 
 .sky-locations { width: min(100%, 600px); }
 .sky-location-search { display: flex; align-items: center; gap: 6px; }

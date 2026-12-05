@@ -52,6 +52,8 @@ function SettingsDialog({ settings, onSave, onClose }: {
   onClose: () => void;
 }) {
   const formId = useId();
+  const apiKeyId = useId();
+  const [apiKeyVisible, setApiKeyVisible] = useState(false);
   const [draft, setDraft] = useState<Partial<UserSettings>>({});
   const values = { ...settings, ...draft };
   const set = <K extends keyof UserSettings,>(key: K) => (value: UserSettings[K]) =>
@@ -88,15 +90,26 @@ function SettingsDialog({ settings, onSave, onClose }: {
             <input type="checkbox" checked={values.showMoonriseMoonset} onChange={(event) => set('showMoonriseMoonset')(event.target.checked)} />
           </label>
         </SettingGroup>
-        <details className="sky-setting-group">
+        <details className="sky-setting-group" onToggle={(event) => {
+          if (!event.currentTarget.open) setApiKeyVisible(false);
+        }}>
           <summary>Advanced</summary>
           <SettingSelect label="Weather provider" value={values.provider} onChange={set('provider')} choices={[
             ['auto', 'Auto'], ['openweather', 'OpenWeather'], ['meteoswiss', 'MeteoSwiss'], ['nws', 'NWS (US)'], ['arpae', 'Open-Meteo'],
           ]} />
-          <label className="sky-settings-key">OpenWeather API key
-            <input type="password" autoComplete="off" placeholder="Paste API key…" value={values.apiKey}
-              onChange={(event) => set('apiKey')(event.target.value.trim())} />
-          </label>
+          <div className="sky-settings-key">
+            <label htmlFor={apiKeyId}>OpenWeather API key</label>
+            <div className="sky-settings-key-row">
+              <input id={apiKeyId} type={apiKeyVisible ? 'text' : 'password'} autoComplete="off" autoCapitalize="none"
+                spellCheck={false} placeholder="Paste API key…" value={values.apiKey}
+                onChange={(event) => set('apiKey')(event.target.value.trim())} />
+              <button type="button" className="sky-secondary-button" aria-controls={apiKeyId}
+                aria-label={`${apiKeyVisible ? 'Hide' : 'Show'} OpenWeather API key`}
+                onClick={() => setApiKeyVisible((visible) => !visible)}>
+                {apiKeyVisible ? 'Hide' : 'Show'}
+              </button>
+            </div>
+          </div>
         </details>
       </form>
     </SkyDialog>
