@@ -115,11 +115,8 @@ function parseOpenMeteoRawBundle(
   });
 
   const firstDay = mergedDailyPoints[0];
-  const now = Date.now();
-  // Open-Meteo's current values are model estimates, not station readings.
-  // Prefer the temperature from the current forecast hour so it agrees with the timeline.
-  const currentHour = rawHourly.find(({ time }) => time.getTime() <= now && now - time.getTime() < 3_600_000);
-  const currentTemp = coalesceNumber(currentHour?.temp, coalesceNumber(current.temperature_2m));
+  // The current reading has its own timestamp; the hourly forecast is a separate series.
+  const currentTemp = coalesceNumber(current.temperature_2m);
 
   // When the model reports a fair-weather code (0–3) but cloud_cover contradicts it,
   // derive a more accurate code from cloud_cover. This corrects cases where the
