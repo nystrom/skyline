@@ -18,3 +18,7 @@ View your app in AI Studio: https://ai.studio/apps/489678c3-350b-4cd1-8a83-cad17
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
 3. Run the app:
    `npm run dev`
+
+## Weather sources
+
+See [forecast providers and Auto selection](docs/weather-providers.md).

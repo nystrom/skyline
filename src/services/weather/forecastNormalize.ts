@@ -45,7 +45,11 @@ export function mergeRawHourlyLayers(layers: RawHourlySlot[][]): RawHourlySlot[]
   for (let i = layers.length - 1; i >= 0; i--) {
     for (const slot of layers[i]) {
       if (!isObservedSlot(slot)) continue;
-      observed.set(hourKey(slot.time), slot);
+      const key = hourKey(slot.time);
+      const fallback = observed.get(key);
+      observed.set(key, slot.precipProb == null && fallback?.precipProb != null
+        ? { ...slot, precipProb: fallback.precipProb, precipProbProvider: fallback.precipProbProvider ?? fallback.provider }
+        : slot);
     }
   }
 
@@ -73,15 +77,17 @@ export function mergeDailyLayers(
   const byDay = new Map<string, StandardDailyPoint>();
   const tzOpts = { timeZone, offsetMinutes: timeZoneOffsetMinutes };
 
-  for (let i = layers.length - 1; i >= 0; i--) {
-    for (const day of layers[i]) {
+  // Layers are ordered by priority. A longer source adds missing days without
+  // replacing the local provider's forecast where the two overlap.
+  for (const layer of layers) {
+    for (const day of layer) {
       const key = formatDayKeyAtLocation(day.date, tzOpts);
-      if (!byDay.has(key)) byDay.set(key, day);
+      const first = byDay.get(key);
+      if (!first) byDay.set(key, day);
+      else if (!Number.isFinite(first.precipProb) && Number.isFinite(day.precipProb)) {
+        byDay.set(key, { ...first, precipProb: day.precipProb, precipProbProvider: day.precipProbProvider ?? day.provider });
+      }
     }
-  }
-
-  for (const day of layers[0]) {
-    byDay.set(formatDayKeyAtLocation(day.date, tzOpts), day);
   }
 
   return [...byDay.values()]
@@ -397,12 +403,14 @@ function enrichDailyFromHourly(
     const hourlyPrecip = observed.reduce((sum, h) => sum + h.precipAccum, 0);
     const precipAccum = coversDay ? Math.max(day.precipAccum, hourlyPrecip) : day.precipAccum;
     const peakTempTime = coversDay ? computePeakTempTime(observed) : null;
-    const description = getNormalizedDescription(day.kind, day.precipProb);
+    const precipProb = coalesceNumber(day.precipProb);
+    const description = getNormalizedDescription(day.kind, precipProb);
 
     return {
       ...day,
       tempMin: Number.isFinite(tempMin) ? tempMin : coalesceNumber(tempMin, 0),
       tempMax: Number.isFinite(tempMax) ? tempMax : coalesceNumber(tempMax, 0),
+      precipProb,
       precipAccum,
       peakTempTime,
       description,

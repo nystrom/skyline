@@ -8,6 +8,7 @@ import type { UserSettings } from './types';
 import type { WeatherDataLayer } from './data/weatherDataLayer';
 import { useWeatherData } from './ui/useWeatherData';
 import { WeatherHeader } from './components/WeatherHeader';
+import { ForecastCredits } from './components/ForecastCredits';
 import { WeatherIcon } from './components/WeatherIcon';
 import { DesignView } from './components/designs/DesignView';
 import { formatLocationLabel } from './utils/savedLocation';
@@ -90,6 +91,7 @@ export default function App({ dataLayer }: AppProps) {
           <div key={weatherLocation?.id}>
             <DesignView weatherData={weatherData} settings={settings} design="v4"
               colorScheme={colorScheme} currentConditionsRef={currentConditionsRef} />
+            <ForecastCredits weather={weatherData} />
           </div>
         ) : (
           <section className="sky-empty-forecast" aria-label="Forecast">

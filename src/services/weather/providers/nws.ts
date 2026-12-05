@@ -135,6 +135,7 @@ async function fetchNWSRawBundle(location: WeatherLocationInput, signal?: AbortS
   const { moonriseTime: curMoonrise, moonsetTime: curMoonset } = getMoonriseMoonset(new Date(), lat, lon, 0);
 
   return {
+    supportingProviders: ['arpae'], // Sunrise and sunset come from Open-Meteo.
     rawHourly,
     dailyPoints,
     timeZone,

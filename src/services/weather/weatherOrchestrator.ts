@@ -4,6 +4,7 @@
  */
 
 import type { SavedLocation, UserSettings, WeatherFetchResult, WeatherProvider, WeatherWarning } from '../../types';
+import { formatDayKeyAtLocation } from '../../utils/unitConverter';
 import { geocodeLocation } from '../geocoding/geocodingService';
 import { isApiKeyValid } from '../validation';
 import { WEATHER_TIMEOUT_MS, withAbortTimeout } from '../http';
@@ -32,8 +33,9 @@ export function resolveProvider(
   if (settings.provider !== 'auto') {
     return settings.provider;
   }
-  const c = country ? country.toUpperCase() : '';
+  const c = country?.trim().toUpperCase();
   if (c === 'CH') return 'meteoswiss';
+  if (c === 'IT') return 'italiameteo';
   if (c === 'US') return 'nws';
   if (settings.apiKey && isApiKeyValid(settings.apiKey)) return 'openweather';
   return 'arpae';
@@ -89,26 +91,43 @@ function buildMergedResult(
   ordered: { id: ConcreteWeatherProvider; bundle: ProviderRawBundle }[],
   consolidatedWarnings?: WeatherWarning[]
 ): WeatherFetchResult {
-  const primaryEntry = ordered[0];
-  const mergedHourly = mergeRawHourlyLayers(ordered.map((entry) => entry.bundle.rawHourly));
+  const primaryBundle = ordered[0].bundle;
+  const mergedHourly = mergeRawHourlyLayers(ordered.map(({ id, bundle }) =>
+    bundle.rawHourly.map((slot) => ({ ...slot, provider: id }))));
   const mergedDaily = mergeDailyLayers(
-    ordered.map((entry) => entry.bundle.dailyPoints),
-    primaryEntry.bundle.timeZone,
-    primaryEntry.bundle.timeZoneOffsetMinutes
+    ordered.map(({ id, bundle }) => bundle.dailyPoints.map((day) => ({ ...day, provider: id }))),
+    primaryBundle.timeZone,
+    primaryBundle.timeZoneOffsetMinutes,
   );
 
   const { data } = buildForecast({
     location,
-    currentTemp: primaryEntry.bundle.currentTemp,
-    current: primaryEntry.bundle.current,
+    currentTemp: primaryBundle.currentTemp,
+    current: primaryBundle.current,
     rawHourly: mergedHourly,
     dailyPoints: mergedDaily,
     targetDays: TARGET_FORECAST_DAYS,
     warnings: consolidatedWarnings,
-    timeZone: primaryEntry.bundle.timeZone,
-    timeZoneOffsetMinutes: primaryEntry.bundle.timeZoneOffsetMinutes,
+    timeZone: primaryBundle.timeZone,
+    timeZoneOffsetMinutes: primaryBundle.timeZoneOffsetMinutes,
   });
 
+  const tz = { timeZone: data.timeZone, offsetMinutes: data.timeZoneOffsetMinutes };
+  const shownDates = new Set(data.daily.map(({ date }) => formatDayKeyAtLocation(date, tz)));
+  const contributors = new Set<ConcreteWeatherProvider>([primaryId]);
+  const addSources = ({ provider, precipProbProvider }: Pick<ProviderRawBundle['rawHourly'][number], 'provider' | 'precipProbProvider'>) => {
+    if (provider) contributors.add(provider);
+    if (precipProbProvider) contributors.add(precipProbProvider);
+  };
+  for (const day of mergedDaily) {
+    if (shownDates.has(formatDayKeyAtLocation(day.date, tz))) addSources(day);
+  }
+  for (const slot of mergedHourly) {
+    if (Number.isFinite(slot.temp) && shownDates.has(formatDayKeyAtLocation(slot.time, tz))) addSources(slot);
+  }
+  const forecastProviders = ordered.filter(({ id }) => contributors.has(id)).map(({ id }) => id);
+  const supporting = ordered.flatMap(({ id, bundle }) => contributors.has(id) ? bundle.supportingProviders ?? [] : []);
+  data.forecastProviders = [...new Set([...forecastProviders, ...supporting])];
   data.resolvedProvider = primaryId;
   return {
     data,
@@ -127,12 +146,11 @@ export async function fetchWeatherForLocation(
   signal?.throwIfAborted();
   const cacheDurationMs = Math.min(120, Math.max(1, settings.refreshIntervalMinutes || 10)) * 60_000;
   const primary = resolveProvider(location.country, settings);
-  const chain =
-    settings.provider === 'auto'
-      ? buildProviderChain(primary, settings)
-      : buildProviderChain(settings.provider as ConcreteWeatherProvider, settings);
+  const chain = buildProviderChain(primary, settings);
 
-  const key = cacheKey(location, primary);
+  // Cache the blend under its requested chain, not the provider that happened
+  // to answer, so a fallback cannot mask a later explicit provider selection.
+  const key = cacheKey(location, primary) + ':' + chain.join(',');
   const cached = weatherCache[key];
   if (!force && cached && Date.now() - cached.timestamp < cacheDurationMs) {
     return { ...cached.data, source: 'cached' };
@@ -191,10 +209,9 @@ export async function fetchWeatherForLocation(
       result.warnings.push(errors[0]);
     }
 
-    weatherCache[cacheKey(location, resolvedPrimaryId)] = {
-      data: result,
-      timestamp: Date.now(),
-    };
+    if (resolvedPrimaryId === primary && errors.length === 0) {
+      weatherCache[key] = { data: result, timestamp: Date.now() };
+    }
     return result;
   })();
 

@@ -7,6 +7,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown, MapPin, RefreshCw, Settings } from 'lucide-react';
 import type { UserSettings, WeatherData } from '../types';
 import type { WeatherDataLayer } from '../data/weatherDataLayer';
+import { forecastProviderIds, providerCatalog } from '../services/weather/providerCatalog';
 import { convertTemp } from '../utils/unitConverter';
 import { WeatherIcon } from './WeatherIcon';
 import { LocationsScreen } from './LocationsScreen';
@@ -95,7 +96,7 @@ function SettingsDialog({ settings, onSave, onClose }: {
         }}>
           <summary>Advanced</summary>
           <SettingSelect label="Weather provider" value={values.provider} onChange={set('provider')} choices={[
-            ['auto', 'Auto'], ['openweather', 'OpenWeather'], ['meteoswiss', 'MeteoSwiss'], ['nws', 'NWS (US)'], ['arpae', 'Open-Meteo'],
+            ['auto', 'Auto'], ...forecastProviderIds.map((id) => [id, providerCatalog[id].label] as const),
           ]} />
           <div className="sky-settings-key">
             <label htmlFor={apiKeyId}>OpenWeather API key</label>

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { WeatherData, WeatherWarning } from '../../types';
+import type { ForecastProvider, WeatherData, WeatherWarning } from '../../types';
 import type { WeatherKind } from './weatherKind';
 
 export interface StandardHourlyPoint {
@@ -22,7 +22,12 @@ export interface StandardHourlyPoint {
   warnings?: WeatherWarning[];
 }
 
-export interface StandardDailyPoint {
+interface ForecastProvenance {
+  provider?: ForecastProvider;
+  precipProbProvider?: ForecastProvider;
+}
+
+export interface StandardDailyPoint extends ForecastProvenance {
   date: Date;
   tempMin: number;
   tempMax: number;
@@ -42,7 +47,7 @@ export interface StandardDailyPoint {
 }
 
 /** Raw hourly slot from a provider before gap-filling. */
-export interface RawHourlySlot {
+export interface RawHourlySlot extends ForecastProvenance {
   time: Date;
   temp: number | null;
   weatherCode?: number | null;
@@ -66,6 +71,7 @@ export interface WeatherLocationInput {
 }
 
 export interface ProviderRawBundle {
+  supportingProviders?: ForecastProvider[];
   rawHourly: RawHourlySlot[];
   dailyPoints: StandardDailyPoint[];
   currentTemp: number;

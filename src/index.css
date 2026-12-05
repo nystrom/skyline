@@ -216,6 +216,8 @@ html:has(.sky-dialog[open]) { overflow: hidden; }
 .sky-location-trigger > svg { flex: none; }
 .sky-compact-conditions { flex: none; gap: 5px; font-size: 19px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .sky-dashboard-main { padding-top: clamp(12px, 2.4vw, 30px); padding-bottom: calc(30px + env(safe-area-inset-bottom)); }
+.sky-forecast-credits { margin: 14px auto 0; width: fit-content; max-width: 100%; padding: 7px 12px; border-radius: 9px; background: var(--sky-surface); color: var(--sky-muted); text-align: center; font-size: 12px; }
+.sky-forecast-credits a { color: var(--sky-fg); text-decoration: underline; text-underline-offset: 2px; }
 .sky-empty-forecast { min-height: min(55dvh, 390px); display: grid; place-content: center; justify-items: center; gap: 9px; text-align: center; }
 .sky-empty-forecast h1 { font-size: 24px; font-weight: 750; }
 .sky-empty-forecast p { color: var(--sky-muted); }
@@ -269,6 +271,7 @@ html:has(.sky-dialog[open]) { overflow: hidden; }
 .sky-setting-group summary { padding-block: 10px; }
 .sky-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 45px; font-size: 15px; }
 .sky-setting-row select, .sky-settings-key input { padding: 7px 9px; border: 1px solid var(--sky-border-2); border-radius: 8px; background: var(--sky-surface); }
+.sky-setting-row select { min-width: 0; max-width: 65%; text-overflow: ellipsis; }
 .sky-setting-row input[type='checkbox'] { width: 19px; height: 19px; margin-right: 5px; accent-color: var(--sky-accent); }
 .sky-settings-key { display: grid; gap: 6px; font-size: 15px; margin-block: 6px; }
 .sky-settings-key-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }

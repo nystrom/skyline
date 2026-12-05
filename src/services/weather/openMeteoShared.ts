@@ -5,30 +5,15 @@
 
 import type { WeatherData } from '../../types';
 import { fetchWithRateLimit } from '../http';
-import { TARGET_FORECAST_DAYS } from './forecastConstants';
 import { buildForecast, mergeOpenMeteoHourlyRaw } from './forecastNormalize';
 import { getMoonriseMoonset } from './moonUtils';
 import { coalesceNumber } from './numbers';
 import type { ProviderRawBundle, StandardDailyPoint, WeatherLocationInput } from './sharedTypes';
 import { wmoCodeToKind } from './weatherKind';
 import { wmoToDesc, wmoToIcon } from './wmoUtils';
-import { formatDayKeyAtLocation } from '../../utils/unitConverter';
 
 const BASE_PARAMS =
   'current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day,cloud_cover&hourly=temperature_2m,relative_humidity_2m,weather_code,precipitation_probability,precipitation,is_day,cloud_cover,wind_speed_10m,wind_direction_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,wind_direction_10m_dominant&timezone=auto&forecast_days=16&wind_speed_unit=ms&timeformat=unixtime';
-
-interface ExtensionDay {
-  time: number;
-  weather_code: number;
-  temp_max: number;
-  temp_min: number;
-  precip_prob: number;
-  precip_sum: number;
-  sunrise: number;
-  sunset: number;
-  wind_speed: number;
-  wind_deg: number;
-}
 
 function parseOpenMeteoRawBundle(
   primaryData: {
@@ -36,7 +21,6 @@ function parseOpenMeteoRawBundle(
     hourly: Record<string, Array<number | null>>;
     daily: Record<string, number[]>;
   },
-  extensionDays: ExtensionDay[],
   lat: number,
   lon: number,
   timeZone?: string,
@@ -48,33 +32,22 @@ function parseOpenMeteoRawBundle(
 
   const rawHourly = mergeOpenMeteoHourlyRaw(hourly, wmoToDesc, wmoToIcon);
 
-  const primaryDailyPoints: StandardDailyPoint[] = daily.time.map((t: number, i: number) => {
+  const dailyPoints: StandardDailyPoint[] = daily.time.flatMap((t, i) => {
     const d = new Date(t * 1000);
-    const locOpts = { timeZone, offsetMinutes: timeZoneOffsetMinutes };
-    const dk = formatDayKeyAtLocation(d, locOpts);
-    const extMatch = extensionDays.find((ext) => {
-      const extDate = new Date(ext.time * 1000);
-      return formatDayKeyAtLocation(extDate, locOpts) === dk;
-    });
-    const sunriseVal = extMatch
-      ? new Date(extMatch.sunrise * 1000)
-      : daily.sunrise?.[i]
-        ? new Date(daily.sunrise[i] * 1000)
-        : new Date(d.getTime() + 6 * 3600 * 1000);
-    const sunsetVal = extMatch
-      ? new Date(extMatch.sunset * 1000)
-      : daily.sunset?.[i]
-        ? new Date(daily.sunset[i] * 1000)
-        : new Date(d.getTime() + 18 * 3600 * 1000);
+    const tempMin = daily.temperature_2m_min?.[i];
+    const tempMax = daily.temperature_2m_max?.[i];
+    if (!Number.isFinite(tempMin) || !Number.isFinite(tempMax)) return [];
+    const sunriseVal = new Date((daily.sunrise?.[i] ?? t + 6 * 3600) * 1000);
+    const sunsetVal = new Date((daily.sunset?.[i] ?? t + 18 * 3600) * 1000);
     const { moonriseTime, moonsetTime } = getMoonriseMoonset(d, lat, lon, i);
-    return {
+    return [{
       date: d,
-      tempMin: coalesceNumber(daily.temperature_2m_min[i], NaN),
-      tempMax: coalesceNumber(daily.temperature_2m_max[i], NaN),
+      tempMin,
+      tempMax,
       kind: wmoCodeToKind(coalesceNumber(daily.weather_code[i], 0)),
       description: wmoToDesc(coalesceNumber(daily.weather_code[i], 0)),
       iconName: wmoToIcon(coalesceNumber(daily.weather_code[i], 0), true),
-      precipProb: coalesceNumber(daily.precipitation_probability_max[i]),
+      precipProb: coalesceNumber(daily.precipitation_probability_max?.[i], NaN),
       precipAccum: coalesceNumber(daily.precipitation_sum?.[i]),
       windSpeed: coalesceNumber(daily.wind_speed_10m_max[i]),
       windDeg: coalesceNumber(daily.wind_direction_10m_dominant[i]),
@@ -82,41 +55,12 @@ function parseOpenMeteoRawBundle(
       sunset: sunsetVal,
       moonrise: moonriseTime,
       moonset: moonsetTime,
-    };
+    }];
   });
 
-  const validPrimary = primaryDailyPoints.filter(
-    (d) => Number.isFinite(d.tempMin) && Number.isFinite(d.tempMax)
-  );
-  const lastValidT =
-    validPrimary.length > 0 ? Math.floor(validPrimary[validPrimary.length - 1].date.getTime() / 1000) : 0;
-  const mergedDailyPoints = [...validPrimary];
-  extensionDays.forEach((ext) => {
-    if (ext.time > lastValidT && mergedDailyPoints.length < TARGET_FORECAST_DAYS) {
-      const d = new Date(ext.time * 1000);
-      const { moonriseTime, moonsetTime } = getMoonriseMoonset(d, lat, lon, mergedDailyPoints.length);
-      mergedDailyPoints.push({
-        date: d,
-        tempMin: ext.temp_min,
-        tempMax: ext.temp_max,
-        kind: wmoCodeToKind(ext.weather_code),
-        description: wmoToDesc(ext.weather_code),
-        iconName: wmoToIcon(ext.weather_code, true),
-        precipProb: ext.precip_prob || 0,
-        precipAccum: ext.precip_sum || 0,
-        windSpeed: ext.wind_speed,
-        windDeg: ext.wind_deg,
-        sunrise: new Date(ext.sunrise * 1000),
-        sunset: new Date(ext.sunset * 1000),
-        moonrise: moonriseTime,
-        moonset: moonsetTime,
-      });
-    }
-  });
-
-  const firstDay = mergedDailyPoints[0];
+  const firstDay = dailyPoints[0];
   // The current reading has its own timestamp; the hourly forecast is a separate series.
-  const currentTemp = coalesceNumber(current.temperature_2m);
+  const currentTemp = current.temperature_2m;
 
   // When the model reports a fair-weather code (0–3) but cloud_cover contradicts it,
   // derive a more accurate code from cloud_cover. This corrects cases where the
@@ -130,18 +74,19 @@ function parseOpenMeteoRawBundle(
 
   return {
     rawHourly,
-    dailyPoints: mergedDailyPoints,
+    dailyPoints,
     currentTemp,
     timeZone,
     timeZoneOffsetMinutes,
     current: {
       temp: currentTemp,
+      kind: wmoCodeToKind(effectiveCode),
       description: wmoToDesc(effectiveCode),
       iconName: wmoToIcon(effectiveCode, current.is_day === 1),
       humidity: coalesceNumber(current.relative_humidity_2m, 60),
       windSpeed: coalesceNumber(current.wind_speed_10m),
       windDeg: coalesceNumber(current.wind_direction_10m),
-      precipProb: firstDay ? Math.round(firstDay.precipProb) : 0,
+      precipProb: Math.round(coalesceNumber(firstDay?.precipProb)),
       precipAccum: 0,
       feelsLike: currentTemp,
       sunriseTime: firstDay ? firstDay.sunrise : new Date(Date.now() - 15000),
@@ -150,31 +95,6 @@ function parseOpenMeteoRawBundle(
       moonsetTime: firstDay?.moonset,
     },
   };
-}
-
-async function fetchExtensionDays(lat: number, lon: number, rateLimitKey: string): Promise<ExtensionDay[]> {
-  try {
-    const extUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,wind_direction_10m_dominant&timezone=auto&forecast_days=16&wind_speed_unit=ms&timeformat=unixtime&models=best_match`;
-    const extRes = await fetchWithRateLimit(rateLimitKey, extUrl);
-    if (!extRes.ok) return [];
-    const extData = await extRes.json();
-    if (!extData?.daily) return [];
-    return extData.daily.time.map((t: number, i: number) => ({
-      time: t,
-      weather_code: extData.daily.weather_code?.[i] ?? 0,
-      temp_max: extData.daily.temperature_2m_max?.[i] ?? 15,
-      temp_min: extData.daily.temperature_2m_min?.[i] ?? 10,
-      precip_prob: extData.daily.precipitation_probability_max?.[i] ?? 0,
-      precip_sum: extData.daily.precipitation_sum?.[i] ?? 0,
-      sunrise: extData.daily.sunrise?.[i] ?? t + 6 * 3600,
-      sunset: extData.daily.sunset?.[i] ?? t + 18 * 3600,
-      wind_speed: extData.daily.wind_speed_10m_max?.[i] ?? 0,
-      wind_deg: extData.daily.wind_direction_10m_dominant?.[i] ?? 0,
-    }));
-  } catch (e) {
-    console.warn('Open-Meteo extension fetch failed', e);
-    return [];
-  }
 }
 
 export async function fetchOpenMeteoRawBundle(
@@ -187,7 +107,6 @@ export async function fetchOpenMeteoRawBundle(
   }
 ): Promise<ProviderRawBundle> {
   const { lat, lon } = location;
-  const extensionPromise = fetchExtensionDays(lat, lon, options.rateLimitKey);
   let primaryData: Record<string, unknown> | null = null;
   let lastError = '';
 
@@ -205,6 +124,14 @@ export async function fetchOpenMeteoRawBundle(
           lastError = `${options.errorLabel} response missing forecast fields`;
           continue;
         }
+        const current = json.current as { temperature_2m?: number };
+        const hourly = json.hourly as { temperature_2m?: (number | null)[]; time?: number[] };
+        const now = Date.now() / 1000;
+        if (!Number.isFinite(current.temperature_2m) || !hourly.time?.some((t, i) =>
+          t >= now - 3600 && Number.isFinite(hourly.temperature_2m?.[i]))) {
+          lastError = `${options.errorLabel} returned no current forecast for this location`;
+          continue;
+        }
         primaryData = json;
         break;
       }
@@ -218,7 +145,6 @@ export async function fetchOpenMeteoRawBundle(
     throw new Error(`${options.errorLabel} fetch failed. Details: ${lastError}`);
   }
 
-  const extensionDays = await extensionPromise;
   const tz = (primaryData as { timezone?: string })?.timezone;
   const offsetSec = (primaryData as { utc_offset_seconds?: number })?.utc_offset_seconds;
   const bundle = parseOpenMeteoRawBundle(
@@ -227,7 +153,6 @@ export async function fetchOpenMeteoRawBundle(
       hourly: Record<string, Array<number | null>>;
       daily: Record<string, number[]>;
     },
-    extensionDays,
     lat,
     lon,
     tz,
