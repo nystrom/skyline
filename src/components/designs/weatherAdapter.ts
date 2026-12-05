@@ -373,6 +373,8 @@ export function adaptWeatherData(
   const rises = multiDayEvents.flatMap((e) => e.type === 'sunrise' ? [e.time.getTime()] : []);
   const sets = multiDayEvents.flatMap((e) => e.type === 'sunset' ? [e.time.getTime()] : []);
   const hourly = hourlyStrip(allHourlyEvents, 48, now, clockFormat, timeZone, rises, sets);
+  // Every view's “Now” temperature comes from the same reading. Later hours stay forecasts.
+  if (hourly[0]) hourly[0].t = data.current.temp;
   const daily = dailyFromForecasts(data.daily, timeZone, data.timeZoneOffsetMinutes);
   const severe = buildSevere(data.current.warnings);
   const precipEvents = todayEvents.filter(

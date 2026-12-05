@@ -4,7 +4,7 @@
  */
 
 import type { WeatherProviderAdapter } from '../providerTypes';
-import { fetchOpenMeteoForecast, fetchOpenMeteoRawBundle, openMeteoArpaeUrl, openMeteoForecastUrl } from '../openMeteoShared';
+import { fetchOpenMeteoForecast, fetchOpenMeteoRawBundle, openMeteoForecastUrl } from '../openMeteoShared';
 
 export const openMeteoGlobalAdapter: WeatherProviderAdapter = {
   id: 'arpae',
@@ -12,7 +12,7 @@ export const openMeteoGlobalAdapter: WeatherProviderAdapter = {
     const { lat, lon } = location;
     return fetchOpenMeteoRawBundle(location, {
       rateLimitKey: 'arpae',
-      primaryUrls: [openMeteoArpaeUrl(lat, lon), openMeteoForecastUrl(lat, lon, 'best_match')],
+      primaryUrls: [openMeteoForecastUrl(lat, lon, 'best_match')],
       errorLabel: 'Open-Meteo',
       signal: ctx.signal,
     });
@@ -21,7 +21,7 @@ export const openMeteoGlobalAdapter: WeatherProviderAdapter = {
     const { lat, lon } = location;
     return fetchOpenMeteoForecast(location, {
       rateLimitKey: 'arpae',
-      primaryUrls: [openMeteoArpaeUrl(lat, lon), openMeteoForecastUrl(lat, lon, 'best_match')],
+      primaryUrls: [openMeteoForecastUrl(lat, lon, 'best_match')],
       errorLabel: 'Open-Meteo',
       signal: ctx.signal,
     });

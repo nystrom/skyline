@@ -115,6 +115,11 @@ function parseOpenMeteoRawBundle(
   });
 
   const firstDay = mergedDailyPoints[0];
+  const now = Date.now();
+  // Open-Meteo's current values are model estimates, not station readings.
+  // Prefer the temperature from the current forecast hour so it agrees with the timeline.
+  const currentHour = rawHourly.find(({ time }) => time.getTime() <= now && now - time.getTime() < 3_600_000);
+  const currentTemp = coalesceNumber(currentHour?.temp, coalesceNumber(current.temperature_2m));
 
   // When the model reports a fair-weather code (0–3) but cloud_cover contradicts it,
   // derive a more accurate code from cloud_cover. This corrects cases where the
@@ -129,11 +134,11 @@ function parseOpenMeteoRawBundle(
   return {
     rawHourly,
     dailyPoints: mergedDailyPoints,
-    currentTemp: coalesceNumber(current.temperature_2m),
+    currentTemp,
     timeZone,
     timeZoneOffsetMinutes,
     current: {
-      temp: Math.round(coalesceNumber(current.temperature_2m)),
+      temp: currentTemp,
       description: wmoToDesc(effectiveCode),
       iconName: wmoToIcon(effectiveCode, current.is_day === 1),
       humidity: coalesceNumber(current.relative_humidity_2m, 60),
@@ -141,7 +146,7 @@ function parseOpenMeteoRawBundle(
       windDeg: coalesceNumber(current.wind_direction_10m),
       precipProb: firstDay ? Math.round(firstDay.precipProb) : 0,
       precipAccum: 0,
-      feelsLike: Math.round(coalesceNumber(current.temperature_2m)),
+      feelsLike: currentTemp,
       sunriseTime: firstDay ? firstDay.sunrise : new Date(Date.now() - 15000),
       sunsetTime: firstDay ? firstDay.sunset : new Date(Date.now() + 15000),
       moonriseTime: firstDay?.moonrise,
@@ -254,8 +259,4 @@ export async function fetchOpenMeteoForecast(
 export function openMeteoForecastUrl(lat: number, lon: number, models?: string): string {
   const base = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&${BASE_PARAMS}`;
   return models ? `${base}&models=${models}` : base;
-}
-
-export function openMeteoArpaeUrl(lat: number, lon: number): string {
-  return `https://api.open-meteo.com/v1/arpae?latitude=${lat}&longitude=${lon}&${BASE_PARAMS}`;
 }
