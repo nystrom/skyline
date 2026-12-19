@@ -344,17 +344,30 @@ function hourlyStrip(
   return hourlyFromEvents(chosen, count, clockFormat, timeZone, rises, sets);
 }
 
-function dailyFromForecasts(daily: DailyForecast[], timeZone?: string, offsetMinutes?: number): WxDayForecast[] {
-  return daily.map((d) => ({
-    day: d.dayName.slice(0, 3),
-    dateNum: dayOfMonthAtLocation(d.date, { timeZone, offsetMinutes }),
-    dateLabel: d.shortDate,
-    cond: kindToIcon(d.kind, false),
-    prob: d.precipProb,
-    hiC: d.tempMax,
-    loC: d.tempMin,
-    note: d.description,
-  }));
+function dailyFromForecasts(
+  daily: DailyForecast[],
+  clockFormat: '12h' | '24h',
+  timeZone: string | undefined,
+  offsetMinutes: number | undefined,
+  rises: number[],
+  sets: number[],
+): WxDayForecast[] {
+  return daily.map((d) => {
+    const hourlyEvents = d.timelineEvents.filter(
+      (event) => event.type === 'hourly_status' || event.type === 'now',
+    );
+    return {
+      day: d.dayName.slice(0, 3),
+      dateNum: dayOfMonthAtLocation(d.date, { timeZone, offsetMinutes }),
+      dateLabel: d.shortDate,
+      cond: kindToIcon(d.kind, false),
+      prob: d.precipProb,
+      hiC: d.tempMax,
+      loC: d.tempMin,
+      note: d.description,
+      hours: hourlyFromEvents(hourlyEvents, hourlyEvents.length, clockFormat, timeZone, rises, sets),
+    };
+  });
 }
 
 export function adaptWeatherData(
@@ -375,7 +388,14 @@ export function adaptWeatherData(
   const hourly = hourlyStrip(allHourlyEvents, 48, now, clockFormat, timeZone, rises, sets);
   // Every view's “Now” temperature comes from the same reading. Later hours stay forecasts.
   if (hourly[0]) hourly[0].t = data.current.temp;
-  const daily = dailyFromForecasts(data.daily, timeZone, data.timeZoneOffsetMinutes);
+  const daily = dailyFromForecasts(
+    data.daily,
+    clockFormat,
+    timeZone,
+    data.timeZoneOffsetMinutes,
+    rises,
+    sets,
+  );
   const severe = buildSevere(data.current.warnings);
   const precipEvents = todayEvents.filter(
     (e) => (e.type === 'hourly_status' || e.type === 'now') && e.time.getTime() >= hourStart

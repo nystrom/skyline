@@ -393,7 +393,7 @@ function astroGlyph(kind: WxMarker['kind'], color: string, moonPhase = 0, southe
 
 function WindArrow({ deg, color, size = 14 }: { deg: number; color: string; size?: number }): ReactElement {
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16"
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true"
       style={{ display: 'inline-block', transform: `rotate(${deg}deg)`, verticalAlign: 'middle', flexShrink: 0, marginTop: -1 }}>
       <path d="M8 2 L11.2 12 L8 10 L4.8 12 Z" fill={color} />
     </svg>
@@ -853,17 +853,43 @@ export function HomeV4({
               </div>
             )}
             {detail.kind === 'day' && detailDay && (
-              <div style={{ display: 'flex', gap: 14, alignItems: 'center', paddingBottom: 10 }}>
-                {weatherIcon(detailDay.cond, 48, theme.icon)}
-                <div>
-                  <div style={{ fontSize: 16 }}>{detailDay.note || COND_LABEL[detailDay.cond] || detailDay.cond}</div>
-                  <div style={{ marginTop: 4, fontSize: 18 }}>
-                    High {fmt(detailDay.hiC)} · Low {fmt(detailDay.loC)}
-                  </div>
-                  <div style={{ marginTop: 4, color: 'var(--sky-muted)', fontSize: 14 }}>
-                    {detailDay.prob}% chance of precipitation
+              <div className="v4-day-detail">
+                <div className="v4-day-detail-summary">
+                  {weatherIcon(detailDay.cond, 48, theme.icon)}
+                  <div>
+                    <div style={{ fontSize: 16 }}>{detailDay.note || COND_LABEL[detailDay.cond] || detailDay.cond}</div>
+                    <div style={{ marginTop: 4, fontSize: 18 }}>
+                      High {fmt(detailDay.hiC)} · Low {fmt(detailDay.loC)}
+                    </div>
+                    <div style={{ marginTop: 4, color: 'var(--sky-muted)', fontSize: 14 }}>
+                      {detailDay.prob}% chance of precipitation
+                    </div>
                   </div>
                 </div>
+                <h3>Hourly forecast</h3>
+                {detailDay.hours.length > 0 ? (
+                  <ul className="v4-day-hours" aria-label={`Hourly forecast for ${detailDay.dateLabel}`}>
+                    {detailDay.hours.map((hour) => (
+                      <li key={hour.at} aria-label={`${hour.label}: ${COND_LABEL[hour.cond] ?? hour.cond}, ${fmt(hour.t)}, ${hour.prob}% chance of precipitation, wind ${windText(hour.windMs, windSpeedUnit)}`}>
+                        <time>{hour.label}</time>
+                        <span className="v4-day-hour-condition">
+                          <span aria-hidden="true">{weatherIcon(hour.cond, 26, theme.icon)}</span>
+                          <span>{COND_LABEL[hour.cond] ?? hour.cond}</span>
+                        </span>
+                        <span className="v4-day-hour-precip" data-dry={hour.prob < 15 ? '' : undefined}>
+                          {hour.prob >= 15 ? `${hour.prob}%` : '—'}
+                        </span>
+                        <span className="v4-day-hour-wind">
+                          <WindArrow deg={hour.windDeg} color="currentColor" size={14} />
+                          {windText(hour.windMs, windSpeedUnit)}
+                        </span>
+                        <strong>{fmt(hour.t)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="v4-day-hours-empty">Hourly forecast unavailable for this day.</p>
+                )}
               </div>
             )}
         </SkyDialog>
