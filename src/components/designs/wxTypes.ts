@@ -47,6 +47,7 @@ export interface WxDayForecast {
   hiC: number;
   loC: number;
   note?: string;
+  hours: WxHour[];
 }
 
 export interface WxPrecip {
