@@ -24,6 +24,7 @@ export const providerCatalog: Record<ForecastProvider, ProviderInfo> = {
   noaahrrr: { label: 'NOAA HRRR (US, short range)', href: 'https://rapidrefresh.noaa.gov/hrrr/', model: 'gfs_hrrr' },
   ecmwf: { label: 'ECMWF IFS (global)', href: 'https://www.ecmwf.int/en/forecasts/datasets/open-data', model: 'ecmwf_ifs025' },
   arpae: { label: 'Open-Meteo', href: 'https://open-meteo.com/' },
+  yr: { label: 'MET Norway (global, direct)', href: 'https://api.met.no/' },
   openweather: { label: 'OpenWeather', href: 'https://openweathermap.org/' },
 };
 

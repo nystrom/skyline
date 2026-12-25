@@ -20,6 +20,10 @@ Auto starts with the country-level forecast defaults below before considering wh
 
 For these countries, Auto also requests **Open-Meteo Best Match** for missing hours and dates, up to **16 days total** when available. The regional source takes priority for overlapping forecast periods. If its first forecast hour is still ahead, Skyline can use the fallback for current conditions. If it is unavailable, Open-Meteo supplies the forecast. OpenWeather, when configured, is lower priority and any explicitly selected provider still takes precedence over Auto. Missing precipitation probabilities can be filled from lower-priority data without replacing the primary temperatures. The app doesn't add daily entries beyond what a provider supplies. Other countries keep the same OpenWeather / Open-Meteo default.
 
+## Last-resort fallback
+
+Most keyless sources above are served by Open-Meteo, so an Open-Meteo outage or its daily request limit takes them all out together. When every provider in the chain fails, Skyline asks [MET Norway Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation) directly (global, keyless, [CC BY 4.0](https://api.met.no/doc/License)). It gives hourly steps for about two and a half days, then six-hourly steps to about nine days. It returns no time zone: Skyline uses the device's zone for nearby places and a longitude-based offset for distant ones. It can also be selected in Settings. NWS no longer depends on Open-Meteo for sunrise and sunset.
+
 ## Weather alerts
 
 Alert feeds are checked independently of forecast priority. Skyline keeps active and upcoming warnings from every applicable feed it can read, including a fallback feed when the primary feed is empty or unavailable. Sources include NWS (US), [DWD](https://maps.dwd.de/geoserver/dwd/wfs) (Germany), [ECCC](https://api.weather.gc.ca/collections/weather-alerts) (Canada), [Met Éireann](https://www.met.ie/warningsxml/rss.xml) (Ireland), [IPMA](https://api.ipma.pt/) (Portugal, when the warning district is known), OpenWeather One Call (when configured), and Meteoalarm where its feed permits browser access. Open-Meteo's point forecast API does not supply official warnings; selecting an Open-Meteo-hosted model does not replace the location's official alert feed. If coverage is unavailable or incomplete, Skyline reports that and links to official alerts where possible.
@@ -41,7 +45,6 @@ The following models are available under **Settings → Advanced → Weather pro
 
 ## Other options worth evaluating
 
-- **[Direct MET Norway Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation)** offers global point forecasts with additional Nordic coverage. The public endpoint responded in Oslo and Cape Town. Check [identification, caching, and attribution requirements](https://api.met.no/doc/TermsOfService) before integrating it.
 - **[Direct ECMWF Open Data](https://www.ecmwf.int/en/forecasts/datasets/open-data)** offers global model grids under CC BY 4.0. Ingesting the raw files is a backend task, not a drop-in point API for the static site.
 - **[Australian Bureau of Meteorology](https://www.bom.gov.au/catalogue/data-feeds.shtml)** ACCESS is worth investigating; the Open-Meteo ACCESS model returned no temperatures in the Sydney spot check, so it is not a candidate to enable without further testing.
 - **[WeatherAPI.com](https://www.weatherapi.com/pricing)** offers a limited free tier with a key and a three-day forecast; it is not a keyless replacement for the long-range fallback.

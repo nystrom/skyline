@@ -19,6 +19,9 @@ import { getWeatherProvider } from './providerRegistry';
 import type { ProviderRawBundle, WeatherLocationInput } from './sharedTypes';
 import { fetchAllWarnings } from './warningsService';
 
+/** Served outside Open-Meteo, so it still works when Open-Meteo is down or over quota. */
+const LAST_RESORT: ConcreteWeatherProvider = 'yr';
+
 const weatherCache: Record<string, { data: WeatherFetchResult; timestamp: number }> = {};
 const inFlight = new Map<string, { promise: Promise<WeatherFetchResult>; signal?: AbortSignal }>();
 
@@ -176,11 +179,18 @@ export async function fetchWeatherForLocation(
     ]);
 
     signal?.throwIfAborted();
+    const attempted = [...chain];
+    // Only ask when nothing else answered.
+    if (!attempted.includes(LAST_RESORT) && settled.every(({ status }) => status === 'rejected')) {
+      attempted.push(LAST_RESORT);
+      settled.push(...await Promise.allSettled([fetchRawFromProvider(LAST_RESORT, location, settings, signal)]));
+      signal?.throwIfAborted();
+    }
     const successful: { id: ConcreteWeatherProvider; bundle: ProviderRawBundle }[] = [];
     const errors: string[] = [];
 
     settled.forEach((result, index) => {
-      const providerId = chain[index];
+      const providerId = attempted[index];
       if (result.status === 'fulfilled') {
         successful.push({ id: providerId, bundle: result.value });
       } else {

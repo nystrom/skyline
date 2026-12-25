@@ -9,6 +9,7 @@ import { forecastProviderIds, providerCatalog } from './providerCatalog';
 import { fetchOpenMeteoForecast, fetchOpenMeteoRawBundle, openMeteoForecastUrl } from './openMeteoShared';
 import { italiaMeteoAdapter } from './providers/italiaMeteo';
 import { metEireannAdapter } from './providers/metEireann';
+import { metNorwayAdapter } from './providers/metNorway';
 import { meteoSwissAdapter } from './providers/meteoSwiss';
 import { nwsAdapter } from './providers/nws';
 import { openMeteoGlobalAdapter } from './providers/openMeteoGlobal';
@@ -20,6 +21,7 @@ const registry = new Map<ConcreteWeatherProvider, WeatherProviderAdapter>([
   ['italiameteo', italiaMeteoAdapter],
   ['nws', nwsAdapter],
   ['meteireann', metEireannAdapter],
+  ['yr', metNorwayAdapter],
   ['arpae', openMeteoGlobalAdapter],
 ]);
 
