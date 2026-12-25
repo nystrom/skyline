@@ -20,7 +20,7 @@ function parseNWSWindDeg(dir: string): number {
 
 import { nwsUrlToKind, weatherKindToIcon } from '../weatherKind';
 import { getMoonriseMoonset } from '../moonUtils';
-import { formatDayKeyAtLocation } from '../../../utils/unitConverter';
+import { getSunTimes } from '../sunUtils';
 
 function mapNWSIconToLucide(iconUrl: string, isDay = true): string {
   return weatherKindToIcon(nwsUrlToKind(iconUrl), isDay);
@@ -43,24 +43,20 @@ async function fetchNWSRawBundle(location: WeatherLocationInput, signal?: AbortS
   const timeZone = (pointsData?.properties?.timeZone as string | undefined) ?? undefined;
   const forecastHourlyUrl = `${pointsData.properties.forecastHourly}?units=si`;
   const forecastDailyUrl = `${pointsData.properties.forecast}?units=si`;
-  const astroUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=sunrise,sunset&hourly=cloud_cover&current=cloud_cover&timezone=auto&timeformat=unixtime`;
 
-  const [hourlyRes, dailyRes, astroRes] = await Promise.all([
+  const [hourlyRes, dailyRes] = await Promise.all([
     fetchWithRateLimit('nws', forecastHourlyUrl, { headers, signal }),
     fetchWithRateLimit('nws', forecastDailyUrl, { headers, signal }),
-    fetchWithRateLimit('nws', astroUrl, { signal }),
   ]);
 
-  if (!hourlyRes.ok || !dailyRes.ok || !astroRes.ok) {
+  if (!hourlyRes.ok || !dailyRes.ok) {
     throw new Error('NWS: Failed to retrieve forecast details');
   }
 
   const hourlyData = await hourlyRes.json();
   const dailyData = await dailyRes.json();
-  const astroData = await astroRes.json();
   const hourlyPeriods = hourlyData.properties.periods as Array<Record<string, unknown>>;
   const dailyPeriods = dailyData.properties.periods as Array<Record<string, unknown>>;
-  const astroDaily = astroData.daily as Record<string, number[]>;
 
   const rawHourly: RawHourlySlot[] = hourlyPeriods.map((p) => {
     const isDay = (p.isDaytime as boolean) ?? true;
@@ -86,23 +82,10 @@ async function fetchNWSRawBundle(location: WeatherLocationInput, signal?: AbortS
     const p = dailyPeriods[i];
     if (!p.isDaytime) continue;
     const d = new Date(p.startTime as string);
-    const locOpts = { timeZone };
-    const dayKey = formatDayKeyAtLocation(d, locOpts);
-    const astroIdx = astroDaily.time.findIndex((t: number) => {
-      const astroDate = new Date(t * 1000);
-      return formatDayKeyAtLocation(astroDate, locOpts) === dayKey;
-    });
     const next = dailyPeriods[i + 1];
     const minTemp = next && !next.isDaytime ? (next.temperature as number) : (p.temperature as number);
     const pop = p.probabilityOfPrecipitation as { value?: number } | undefined;
-    const sunriseVal =
-      astroIdx >= 0 && astroDaily.sunrise
-        ? new Date(astroDaily.sunrise[astroIdx] * 1000)
-        : new Date(d.getTime() + 6 * 3600 * 1000);
-    const sunsetVal =
-      astroIdx >= 0 && astroDaily.sunset
-        ? new Date(astroDaily.sunset[astroIdx] * 1000)
-        : new Date(d.getTime() + 18 * 3600 * 1000);
+    const { sunrise: sunriseVal, sunset: sunsetVal } = getSunTimes(d, lat, lon);
     const { moonriseTime: moonriseVal, moonsetTime: moonsetVal } = getMoonriseMoonset(d, lat, lon, i);
 
     dailyPoints.push({
@@ -124,18 +107,12 @@ async function fetchNWSRawBundle(location: WeatherLocationInput, signal?: AbortS
   }
 
   const currentPeriod = hourlyPeriods[0];
-  const locOpts = { timeZone };
-  const todayStr = formatDayKeyAtLocation(new Date(), locOpts);
-  const firstAstroIdx = astroDaily.time.findIndex((t: number) => {
-    const astroDate = new Date(t * 1000);
-    return formatDayKeyAtLocation(astroDate, locOpts) === todayStr;
-  });
+  const today = getSunTimes(new Date(), lat, lon);
   const curPop = currentPeriod.probabilityOfPrecipitation as { value?: number } | undefined;
   const curHumidity = currentPeriod.relativeHumidity as { value?: number } | undefined;
   const { moonriseTime: curMoonrise, moonsetTime: curMoonset } = getMoonriseMoonset(new Date(), lat, lon, 0);
 
   return {
-    supportingProviders: ['arpae'], // Sunrise and sunset come from Open-Meteo.
     rawHourly,
     dailyPoints,
     timeZone,
@@ -153,10 +130,8 @@ async function fetchNWSRawBundle(location: WeatherLocationInput, signal?: AbortS
       precipProb: curPop?.value || 0,
       precipAccum: 0,
       feelsLike: Math.round(currentPeriod.temperature as number),
-      sunriseTime:
-        firstAstroIdx >= 0 ? new Date(astroDaily.sunrise[firstAstroIdx] * 1000) : new Date(Date.now() - 15000),
-      sunsetTime:
-        firstAstroIdx >= 0 ? new Date(astroDaily.sunset[firstAstroIdx] * 1000) : new Date(Date.now() + 15000),
+      sunriseTime: today.sunrise,
+      sunsetTime: today.sunset,
       moonriseTime: curMoonrise,
       moonsetTime: curMoonset,
     },

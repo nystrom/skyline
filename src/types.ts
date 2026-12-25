@@ -95,7 +95,7 @@ export interface WeatherData {
 
 export type ForecastProvider = 'openweather' | 'meteoswiss' | 'italiameteo' | 'nws' | 'arpae'
   | 'meteofrance' | 'dwd' | 'ukmetoffice' | 'eccc' | 'jma' | 'metnorway' | 'ecmwf' | 'noaahrrr'
-  | 'meteireann' | 'geosphere' | 'dwdeurope' | 'knmi';
+  | 'meteireann' | 'geosphere' | 'dwdeurope' | 'knmi' | 'yr';
 export type WeatherProvider = 'auto' | ForecastProvider;
 
 export interface SavedLocation {

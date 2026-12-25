@@ -136,6 +136,8 @@ export async function fetchOpenMeteoRawBundle(
         break;
       }
       lastError = `${options.errorLabel} status: ${res.status}`;
+      // A quota refusal applies to every model, so asking for another only spends more.
+      if (res.status === 429) break;
     } catch (e: unknown) {
       lastError = e instanceof Error ? e.message : String(e);
     }

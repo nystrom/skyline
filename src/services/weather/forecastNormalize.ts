@@ -96,6 +96,9 @@ export function mergeDailyLayers(
 }
 
 function getNormalizedDescription(kind: WeatherKind, precipProb: number): string {
+  // Zero also stands for "not supplied", so don't quote it against a wet condition.
+  if (precipProb <= 0) return weatherKindToDesc(kind);
+
   const isRainKind = [
     WeatherKind.Drizzle,
     WeatherKind.RainLight,

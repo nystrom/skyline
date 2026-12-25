@@ -131,3 +131,45 @@ test('official local alerts are matched to the forecast coordinates', async (t) 
   assert.equal(result.status, 'available');
   assert.deepEqual(result.warnings.map(({ event }) => event), ['Freezing rain warning']);
 });
+
+function metNorwaySeries() {
+  const start = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+  return { properties: { timeseries: Array.from({ length: 72 }, (_, i) => ({
+    time: new Date(start + i * 3_600_000).toISOString(),
+    data: {
+      instant: { details: { air_temperature: 4, wind_speed: 2, wind_from_direction: 90, relative_humidity: 70 } },
+      next_1_hours: { summary: { symbol_code: 'lightrain' }, details: { precipitation_amount: 0.2 } },
+    },
+  })) } };
+}
+
+test('MET Norway answers only when Open-Meteo cannot', async (t) => {
+  const zurich = { id: 'zurich', label: 'Zurich', country: 'CH', lat: 47.3769, lon: 8.5417 };
+  let openMeteoStatus = 429;
+  const hosts: string[] = [];
+  const models = new Set<string | null>();
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = new URL(input);
+    hosts.push(url.hostname);
+    if (url.hostname === 'api.open-meteo.com') {
+      models.add(url.searchParams.get('models'));
+      return openMeteoStatus === 200 ? Response.json(forecast(5, 8, 30))
+        : Response.json({ error: true, reason: 'Daily API request limit exceeded.' }, { status: openMeteoStatus });
+    }
+    if (url.hostname === 'api.met.no') return Response.json(metNorwaySeries());
+    return new Response(null, { status: 404 });
+  });
+
+  const fallback = await fetchWeatherForLocation(zurich, settings, undefined, true);
+  assert.equal(fallback.resolvedProvider, 'yr');
+  assert.equal(fallback.data.current.temp, 4);
+  assert.ok(fallback.data.daily[0].timelineEvents.some((event) => event.type === 'hourly_status'));
+  // A quota refusal is not retried with another MeteoSwiss model.
+  assert.deepEqual([...models].sort(), ['best_match', 'meteoswiss_icon_seamless']);
+
+  openMeteoStatus = 200;
+  hosts.length = 0;
+  const primary = await fetchWeatherForLocation(zurich, settings, undefined, true);
+  assert.equal(primary.resolvedProvider, 'meteoswiss');
+  assert.ok(!hosts.includes('api.met.no'));
+});
