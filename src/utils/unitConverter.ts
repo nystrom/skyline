@@ -124,13 +124,17 @@ export function formatDayKeyAtLocation(
   opts: { timeZone?: string; offsetMinutes?: number }
 ): string {
   const fmt: Intl.DateTimeFormatOptions = { year: 'numeric', month: '2-digit', day: '2-digit' };
+  let shown = date;
   if (opts.timeZone) {
-    return date.toLocaleDateString('en-US', { ...fmt, timeZone: opts.timeZone });
+    fmt.timeZone = opts.timeZone;
+  } else if (typeof opts.offsetMinutes === 'number') {
+    shown = toOffsetDate(date, opts.offsetMinutes);
+    fmt.timeZone = 'UTC';
   }
-  if (typeof opts.offsetMinutes === 'number') {
-    return toOffsetDate(date, opts.offsetMinutes).toLocaleDateString('en-US', { ...fmt, timeZone: 'UTC' });
-  }
-  return date.toLocaleDateString('en-US', fmt);
+  // Keys are compared and sorted as text, so the year has to come first.
+  const parts = new Intl.DateTimeFormat('en-US', fmt).formatToParts(shown);
+  const pick = (type: string) => parts.find((part) => part.type === type)?.value;
+  return `${pick('year')}-${pick('month')}-${pick('day')}`;
 }
 
 export function formatTime(date: Date, format: '12h' | '24h'): string {
