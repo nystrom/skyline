@@ -98,7 +98,7 @@ export function parseMetEireannForecast(xml: string, location: WeatherLocationIn
       kind: representative.kind, description: weatherKindToDesc(representative.kind), iconName: weatherKindToIcon(representative.kind, true),
       precipProb: probabilities.length ? Math.max(...probabilities) : NaN,
       precipAccum: slots.reduce((total, slot) => total + (slot.precipAccum ?? 0), 0),
-      windSpeed: representative.windSpeed ?? 0, windDeg: representative.windDeg ?? 0,
+      windSpeed: representative.windSpeed ?? 0, windDeg: representative.windDeg ?? NaN,
     };
   });
   const currentDay = startOfZonedDay(current.time, TIME_ZONE).getTime();
@@ -108,7 +108,7 @@ export function parseMetEireannForecast(xml: string, location: WeatherLocationIn
     current: {
       temp: current.temp, feelsLike: current.temp, kind: current.kind, description: weatherKindToDesc(current.kind),
       iconName: current.iconName, humidity: current.humidity ?? 60, windSpeed: current.windSpeed ?? 0,
-      windDeg: current.windDeg ?? 0, precipProb: current.precipProb ?? 0, precipAccum: current.precipAccum ?? 0,
+      windDeg: current.windDeg ?? NaN, precipProb: current.precipProb ?? 0, precipAccum: current.precipAccum ?? 0,
       moonriseTime: today.moonrise, moonsetTime: today.moonset,
     },
   };

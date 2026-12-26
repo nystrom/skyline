@@ -397,11 +397,18 @@ function astroGlyph(kind: WxMarker['kind'], color: string, moonPhase = 0, southe
   );
 }
 
-function WindArrow({ deg, color, size = 14 }: { deg: number; color: string; size?: number }): ReactElement {
+/** An arrow for the wind direction, or a same-sized placeholder when calm or variable. */
+function WindArrow({ deg, calm, color, size = 14 }: { deg: number; calm: boolean; color: string; size?: number }): ReactElement {
+  const still = calm || !Number.isFinite(deg);
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true"
-      style={{ display: 'inline-block', transform: `rotate(${deg}deg)`, verticalAlign: 'middle', flexShrink: 0, marginTop: -1 }}>
-      <path d="M8 2 L11.2 12 L8 10 L4.8 12 Z" fill={color} />
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" data-wind={still ? 'none' : 'arrow'}
+      style={{ display: 'inline-block', transform: still ? undefined : `rotate(${deg}deg)`, verticalAlign: 'middle', flexShrink: 0, marginTop: -1 }}>
+      {still ? (
+        <>
+          <circle cx="8" cy="8" r="4.5" fill="none" stroke={color} strokeWidth="1.5" />
+          <circle cx="8" cy="8" r="1.25" fill={color} />
+        </>
+      ) : <path d="M8 2 L11.2 12 L8 10 L4.8 12 Z" fill={color} />}
     </svg>
   );
 }
@@ -546,7 +553,7 @@ export function HomeV4({
   const gHi = Math.max(...allHi) + 2;
   const span = gHi - gLo;
 
-  const windDeg = DIR_DEG[s.windDir] ?? s.windDeg ?? 0;
+  const windDeg = DIR_DEG[s.windDir] ?? s.windDeg;
 
   const nowMs = Date.now();
   const hourlyWindow = hours.length * 60;
@@ -693,7 +700,7 @@ export function HomeV4({
           )}
           <div className="v4-current-stats" style={{ borderColor: theme.divider }}>
             <span>Humidity <strong>{s.humidity}%</strong></span>
-            <span>Wind <WindArrow deg={windDeg} color={theme.fgMuted} size={16} /> <strong>{windText(s.windKmh / 3.6, windSpeedUnit)}</strong></span>
+            <span>Wind <WindArrow deg={windDeg} calm={convertWindSpeed(s.windKmh / 3.6, windSpeedUnit) === 0} color={theme.fgMuted} size={16} /> <strong>{windText(s.windKmh / 3.6, windSpeedUnit)}</strong></span>
             {curMm > 0 && <span>Precipitation <strong>{precipText(curMm, precipUnit)}</strong></span>}
           </div>
         </div>
@@ -921,7 +928,7 @@ export function HomeV4({
                           {hour.prob >= 15 ? `${hour.prob}%` : '—'}
                         </span>
                         <span className="v4-day-hour-wind">
-                          <WindArrow deg={hour.windDeg} color="currentColor" size={14} />
+                          <WindArrow deg={hour.windDeg} calm={convertWindSpeed(hour.windMs, windSpeedUnit) === 0} color="currentColor" size={14} />
                           {windText(hour.windMs, windSpeedUnit)}
                         </span>
                         <strong>{fmt(hour.t)}</strong>

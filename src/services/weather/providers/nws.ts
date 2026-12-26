@@ -14,8 +14,9 @@ const NWS_WIND_DEG: Record<string, number> = {
   S: 180, SSW: 202, SW: 225, WSW: 247, W: 270, WNW: 292, NW: 315, NNW: 337,
 };
 
+/** NaN for a blank or variable direction. */
 function parseNWSWindDeg(dir: string): number {
-  return NWS_WIND_DEG[dir.trim().toUpperCase()] ?? 0;
+  return NWS_WIND_DEG[dir.trim().toUpperCase()] ?? NaN;
 }
 
 import { nwsUrlToKind, weatherKindToIcon } from '../weatherKind';
