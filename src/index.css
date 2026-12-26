@@ -304,7 +304,7 @@ html:has(.sky-dialog[open]) { overflow: hidden; }
 .v4-page > * { min-width: 0; }
 .v4-section-heading { margin: 0 0 7px 3px; font-size: 15px; font-weight: 700; letter-spacing: -0.015em; color: var(--v4-heading); }
 .v4-current-card, .v4-hour-card, .v4-day-card { border-radius: 16px; }
-.v4-current-card { padding: clamp(12px, 2.2vw, 24px) clamp(13px, 2.8vw, 28px) 0; }
+.v4-current-card { position: relative; padding: clamp(12px, 2.2vw, 24px) clamp(13px, 2.8vw, 28px) 0; }
 .v4-current-body { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .v4-current-reading { flex: none; }
 .v4-temp-row { display: flex; align-items: flex-start; gap: 3px; }
@@ -313,11 +313,14 @@ html:has(.sky-dialog[open]) { overflow: hidden; }
 .v4-high-low { margin-top: 7px; color: var(--v4-panel-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .v4-high-low span { margin-inline: 3px; }
 .v4-current-icon { display: grid; gap: 4px; justify-items: center; text-align: center; color: var(--v4-panel-muted); font-size: 14px; }
-.v4-summary-button, .v4-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; width: 100%; padding: 7px 0; margin-top: 6px; text-align: left; font-size: 15px; font-weight: 630; }
+.v4-summary-button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; width: 100%; padding: 7px 0; margin-top: 6px; text-align: left; font-size: 15px; font-weight: 630; }
 .v4-summary-button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .v4-summary-button svg { flex: none; }
-.v4-summary a { text-decoration: underline; text-underline-offset: 2px; }
-.v4-summary-button small, .v4-summary small { display: block; color: var(--v4-panel-muted); font-weight: 450; }
+.v4-summary-button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; cursor: pointer; }
+.v4-summary-status { margin-bottom: 8px; color: var(--v4-panel-muted); font-size: 13px; }
+/* Above the card-wide hit area, so the link stays clickable. */
+.v4-summary-status a { position: relative; z-index: 1; text-decoration: underline; text-underline-offset: 2px; }
+.v4-summary-button small { display: block; color: var(--v4-panel-muted); font-weight: 450; }
 .v4-current-stats { display: flex; flex-wrap: wrap; gap: 6px 17px; padding-block: 8px 11px; border-top: 1px solid; color: var(--v4-panel-muted); font-size: 13px; }
 .v4-current-stats > span { display: flex; align-items: center; gap: 4px; }
 .v4-current-stats strong { color: var(--v4-panel-text); font-weight: 650; }
@@ -374,6 +377,10 @@ html:has(.sky-dialog[open]) { overflow: hidden; }
 .v4-day-hour-wind { justify-content: flex-end; color: var(--sky-muted); white-space: nowrap; }
 .v4-day-hours strong { text-align: right; font-size: 14px; }
 .v4-day-hours-empty { padding-block: 12px; color: var(--sky-muted); font-size: 14px; }
+.v4-day-alerts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.v4-day-alert { padding: 10px 12px; border: 1px solid var(--sky-accent); border-radius: 10px; text-align: left; }
+.v4-day-alert.is-later { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.v4-day-alert-description { margin-top: 6px; max-height: 9em; overflow-y: auto; color: var(--sky-muted); font-size: 14px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 .v4-alert-note { margin-top: 11px; color: var(--sky-muted); font-size: 14px; }
 .v4-alert-note a { color: var(--sky-accent); text-decoration: underline; }
 
