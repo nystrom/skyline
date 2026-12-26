@@ -30,11 +30,6 @@ const COND_LABEL: Record<string, string> = {
   cloudy: 'Cloudy', fog: 'Fog', drizzle: 'Drizzle', rain: 'Rain', heavy: 'Heavy rain', storm: 'Storm', snow: 'Snow',
 };
 
-const DIR_DEG: Record<string, number> = {
-  N: 180, NNE: 202, NE: 225, ENE: 247, E: 270, ESE: 292, SE: 315, SSE: 337,
-  S: 0, SSW: 22, SW: 45, WSW: 67, W: 90, WNW: 112, NW: 135, NNW: 157,
-};
-
 // ── hex color interpolation ───────────────────────────────────────────────────
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -398,12 +393,12 @@ function astroGlyph(kind: WxMarker['kind'], color: string, moonPhase = 0, southe
   );
 }
 
-/** An arrow for the wind direction, or a same-sized placeholder when calm or variable. */
+/** An arrow pointing where the wind is going (`deg` is where it comes from), or a same-sized placeholder when calm or variable. */
 function WindArrow({ deg, calm, color, size = 14 }: { deg: number; calm: boolean; color: string; size?: number }): ReactElement {
   const still = calm || !Number.isFinite(deg);
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" data-wind={still ? 'none' : 'arrow'}
-      style={{ display: 'inline-block', transform: still ? undefined : `rotate(${deg}deg)`, verticalAlign: 'middle', flexShrink: 0, marginTop: -1 }}>
+      style={{ display: 'inline-block', transform: still ? undefined : `rotate(${deg + 180}deg)`, verticalAlign: 'middle', flexShrink: 0, marginTop: -1 }}>
       {still ? (
         <>
           <circle cx="8" cy="8" r="4.5" fill="none" stroke={color} strokeWidth="1.5" />
@@ -559,7 +554,6 @@ export function HomeV4({
   const gHi = Math.max(...allHi) + 2;
   const span = gHi - gLo;
 
-  const windDeg = DIR_DEG[s.windDir] ?? s.windDeg;
 
   const nowMs = Date.now();
   const hourlyWindow = hours.length * 60;
@@ -706,7 +700,7 @@ export function HomeV4({
           )}
           <div className="v4-current-stats" style={{ borderColor: theme.divider }}>
             <span>Humidity <strong>{s.humidity}%</strong></span>
-            <span>Wind <WindArrow deg={windDeg} calm={convertWindSpeed(s.windKmh / 3.6, windSpeedUnit) === 0} color={theme.fgMuted} size={16} /> <strong>{windText(s.windKmh / 3.6, windSpeedUnit)}</strong></span>
+            <span>Wind <WindArrow deg={s.windDeg} calm={convertWindSpeed(s.windKmh / 3.6, windSpeedUnit) === 0} color={theme.fgMuted} size={16} /> <strong>{windText(s.windKmh / 3.6, windSpeedUnit)}</strong></span>
             {curMm > 0 && <span>Precipitation <strong>{precipText(curMm, precipUnit)}</strong></span>}
           </div>
         </div>
