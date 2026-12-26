@@ -1,6 +1,6 @@
 import { WeatherData, WeatherTimelineEvent, DailyForecast } from '../../types';
 import { WeatherKind } from '../../services/weather/weatherKind';
-import { dayOfMonthAtLocation, formatShortDateAtLocation, formatTimeAtLocation } from '../../utils/unitConverter';
+import { dayOfMonthAtLocation, formatShortDateAtLocation, formatTimeAtLocation, formatDayKeyAtLocation } from '../../utils/unitConverter';
 import type { WxScenario, WxSky, WxHour, WxDayForecast, WxDayPart, WxIconType, WxMarker, WxPrecip, WxSevere } from './wxTypes';
 import { intensityLabel } from './wxUtils';
 import { getMoonPhase } from '../../services/weather/moonUtils';
@@ -391,6 +391,7 @@ function dailyFromForecasts(
       (event) => event.type === 'hourly_status' || event.type === 'now',
     );
     return {
+      key: formatDayKeyAtLocation(d.date, { timeZone, offsetMinutes }),
       day: d.dayName.slice(0, 3),
       dateNum: dayOfMonthAtLocation(d.date, { timeZone, offsetMinutes }),
       dateLabel: d.shortDate,

@@ -5,7 +5,7 @@ import { officialAlertsUrl } from '../../services/weather/warningsService';
 import type { WxDayForecast, WxDayPart, WxHour, WxIconType, WxMarker, WxScenario } from './wxTypes';
 import { fmtTemp } from './wxUtils';
 import { precipitationNarrative } from './precipitationNarrative';
-import { convertWindSpeed, formatShortDateAtLocation, formatTimeAtLocation } from '../../utils/unitConverter';
+import { convertWindSpeed, formatDayKeyAtLocation, formatShortDateAtLocation, formatTimeAtLocation } from '../../utils/unitConverter';
 import type { UserSettings, WeatherAlertStatus, WeatherWarning } from '../../types';
 
 const HOURLY_VISIBLE = 48;
@@ -473,7 +473,6 @@ export interface HomeV4Props {
 }
 
 type Detail =
-  | { kind: 'summary' }
   | { kind: 'hour'; hour: WxHour }
   | { kind: 'day'; day: WxDayForecast };
 
@@ -634,6 +633,32 @@ export function HomeV4({
     return `${formatShortDateAtLocation(d, tz)} at ${formatTimeAtLocation(d, clockFormat, tz)}`;
   };
 
+  const dayKey = (d: Date) => formatDayKeyAtLocation(d, { timeZone, offsetMinutes: timeZoneOffsetMinutes });
+  const todayKey = dayKey(new Date());
+  const today = s.daily.find((day) => day.key === todayKey) ?? s.daily[0];
+  // An alert that ends at midnight does not belong to the day that starts then.
+  const dayAlerts = detailDay
+    ? warnings.filter((w) => dayKey(w.starts) <= detailDay.key && dayKey(new Date(w.ends.getTime() - 1)) >= detailDay.key)
+    : [];
+  const isToday = detailDay != null && detailDay.key === today?.key;
+  // Today's view also points to alerts that start on a later day, so none go unseen.
+  const laterAlerts = isToday ? warnings.filter((w) => dayKey(w.starts) > detailDay.key) : [];
+  // Today starts at the current hour; other days show in full.
+  const dayHours = detailDay
+    ? isToday ? detailDay.hours.filter((hour) => hour.at + 3_600_000 > nowMs) : detailDay.hours
+    : [];
+  const alertText = (w: WeatherWarning) => (
+    <>
+      <div style={{ fontSize: 15, fontWeight: 650 }}>{w.event}</div>
+      <div style={{ marginTop: 2, color: 'var(--sky-muted)', fontSize: 13 }}>
+        {w.sender && <>{w.sender}{' · '}</>}
+        {dateTime(w.starts)}
+        {' – '}
+        {dateTime(w.ends)}
+      </div>
+    </>
+  );
+
   return (
     <div className="v4-page" style={{ fontFamily: FONT, color: theme.fg, '--v4-panel-text': theme.fg,
       '--v4-panel-muted': theme.fgMuted, '--v4-control': theme.rangeBg, '--v4-heading': theme.onSky } as CSSProperties}>
@@ -653,15 +678,19 @@ export function HomeV4({
               <span>{s.condLabel}</span>
             </div>
           </div>
+          {/* The button's hit area covers the whole card. */}
           <button type="button" className="v4-summary-button" aria-haspopup="dialog" onClick={(event) => {
             event.currentTarget.focus();
-            setDetail({ kind: 'summary' });
+            if (today) setDetail({ kind: 'day', day: today });
           }}>
             <span>{narrative.headline}{narrative.sub && <small>{narrative.sub}</small>}
               {!s.severe && warnings.length > 0 && <small>{warnings.length} weather {warnings.length === 1 ? 'alert' : 'alerts'}</small>}
             </span>
             <ChevronRight size={18} aria-hidden="true" />
           </button>
+          {warnings.length === 0 && alertStatusText && (
+            <p className="v4-summary-status">{alertStatusText}{alertLink && <>{' '}<a href={alertLink} target="_blank" rel="noreferrer">Check official alerts</a></>}</p>
+          )}
           <div className="v4-current-stats" style={{ borderColor: theme.divider }}>
             <span>Humidity <strong>{s.humidity}%</strong></span>
             <span>Wind <WindArrow deg={windDeg} color={theme.fgMuted} size={16} /> <strong>{windText(s.windKmh / 3.6, windSpeedUnit)}</strong></span>
@@ -828,35 +857,10 @@ export function HomeV4({
 
       {detail && (
         <SkyDialog
-          title={detail.kind === 'summary' ? 'Forecast and alerts' : detail.kind === 'hour' && detailHour
+          title={detail.kind === 'hour' && detailHour
             ? `${detailHour.at === hours[0]?.at ? 'Now · ' + s.nowLabel : detailHour.dayLabel + ' · ' + detailHour.label}`
             : `${detailDay?.day ?? ''} ${detailDay?.dateLabel ?? ''}`}
           onClose={() => setDetail(null)}>
-            {detail.kind === 'summary' && (
-              <div style={{ paddingBottom: 8 }}>
-                <div style={{ fontSize: 16, lineHeight: 1.4 }}>{narrative.headline}</div>
-                {narrative.sub && <div style={{ marginTop: 6, color: 'var(--sky-muted)', fontSize: 14 }}>{narrative.sub}</div>}
-                {alertStatusText && <p className="v4-alert-note">{alertStatusText}{alertLink && <>{' '}<a href={alertLink} target="_blank" rel="noreferrer">Check official alerts</a></>}</p>}
-                {warnings.length === 0 ? (alertStatus === 'available' && <p className="v4-alert-note">No active weather warnings.</p>) : (
-                  <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    {warnings.map((w, i) => (
-                      <div key={`${w.event}-${i}`}>
-                        <div style={{ fontSize: 15, fontWeight: 650 }}>{w.event}</div>
-                        <div style={{ marginTop: 2, color: 'var(--sky-muted)', fontSize: 13 }}>
-                          {w.sender && <>{w.sender}{' · '}</>}
-                          {dateTime(w.starts)}
-                          {' – '}
-                          {dateTime(w.ends)}
-                        </div>
-                        {w.description ? (
-                          <div style={{ marginTop: 4, color: 'var(--sky-muted)', fontSize: 14, lineHeight: 1.4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{w.description}</div>
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
             {detail.kind === 'hour' && detailHour && (
               <div style={{ display: 'flex', gap: 14, alignItems: 'center', paddingBottom: 10 }}>
                 {weatherIcon(detailHour.cond, 48, theme.icon)}
@@ -871,6 +875,26 @@ export function HomeV4({
             )}
             {detail.kind === 'day' && detailDay && (
               <div className="v4-day-detail">
+                {(dayAlerts.length > 0 || laterAlerts.length > 0 || (isToday && alertStatusText)) && (
+                  <section className="v4-day-alerts" aria-label="Weather alerts">
+                    {dayAlerts.map((w, i) => (
+                      <div key={`${w.event}-${i}`} className="v4-day-alert">
+                        {alertText(w)}
+                        {w.description && <div className="v4-day-alert-description">{w.description}</div>}
+                      </div>
+                    ))}
+                    {laterAlerts.map((w, i) => {
+                      const day = s.daily.find((d) => d.key === dayKey(w.starts));
+                      return day ? (
+                        <button key={`${w.event}-later-${i}`} type="button" className="v4-day-alert is-later" onClick={() => setDetail({ kind: 'day', day })}>
+                          <span>{alertText(w)}</span>
+                          <ChevronRight size={18} aria-hidden="true" />
+                        </button>
+                      ) : <div key={`${w.event}-later-${i}`} className="v4-day-alert">{alertText(w)}</div>;
+                    })}
+                    {isToday && alertStatusText && <p className="v4-alert-note">{alertStatusText}{alertLink && <>{' '}<a href={alertLink} target="_blank" rel="noreferrer">Check official alerts</a></>}</p>}
+                  </section>
+                )}
                 <div className="v4-day-detail-summary">
                   {weatherIcon(detailDay.cond, 48, theme.icon)}
                   <div>
@@ -884,9 +908,9 @@ export function HomeV4({
                   </div>
                 </div>
                 <h3>Hourly forecast</h3>
-                {detailDay.hours.length > 0 ? (
+                {dayHours.length > 0 ? (
                   <ul className="v4-day-hours" aria-label={`Hourly forecast for ${detailDay.dateLabel}`}>
-                    {detailDay.hours.map((hour) => (
+                    {dayHours.map((hour) => (
                       <li key={hour.at} aria-label={`${hour.label}: ${COND_LABEL[hour.cond] ?? hour.cond}, ${fmt(hour.t)}, ${hour.prob}% chance of precipitation, wind ${windText(hour.windMs, windSpeedUnit)}`}>
                         <time>{hour.label}</time>
                         <span className="v4-day-hour-condition">
