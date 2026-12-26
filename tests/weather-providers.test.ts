@@ -173,3 +173,17 @@ test('MET Norway answers only when Open-Meteo cannot', async (t) => {
   assert.equal(primary.resolvedProvider, 'meteoswiss');
   assert.ok(!hosts.includes('api.met.no'));
 });
+
+test('hourly rows survive a forecast that crosses New Year', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30, 12) });
+  t.mock.method(globalThis, 'fetch', async (input: string) =>
+    new URL(input).hostname === 'api.open-meteo.com'
+      ? Response.json(forecast(5, 8, 30))
+      : new Response(null, { status: 404 }));
+
+  const { data } = await fetchWeatherForLocation(alba, settings, undefined, true);
+  assert.equal(data.daily.length, 5);
+  for (const day of data.daily) {
+    assert.ok(day.timelineEvents.some((event) => event.type === 'hourly_status'), day.shortDate);
+  }
+});
