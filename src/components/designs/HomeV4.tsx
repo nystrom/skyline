@@ -646,6 +646,10 @@ export function HomeV4({
   const isToday = detailDay != null && detailDay.key === today?.key;
   // Today's view also points to alerts that start on a later day, so none go unseen.
   const laterAlerts = isToday ? warnings.filter((w) => dayKey(w.starts) > detailDay.key) : [];
+  // Today starts at the current hour; other days show in full.
+  const dayHours = detailDay
+    ? isToday ? detailDay.hours.filter((hour) => hour.at + 3_600_000 > nowMs) : detailDay.hours
+    : [];
   const alertText = (w: WeatherWarning) => (
     <>
       <div style={{ fontSize: 15, fontWeight: 650 }}>{w.event}</div>
@@ -907,9 +911,9 @@ export function HomeV4({
                   </div>
                 </div>
                 <h3>Hourly forecast</h3>
-                {detailDay.hours.length > 0 ? (
+                {dayHours.length > 0 ? (
                   <ul className="v4-day-hours" aria-label={`Hourly forecast for ${detailDay.dateLabel}`}>
-                    {detailDay.hours.map((hour) => (
+                    {dayHours.map((hour) => (
                       <li key={hour.at} aria-label={`${hour.label}: ${COND_LABEL[hour.cond] ?? hour.cond}, ${fmt(hour.t)}, ${hour.prob}% chance of precipitation, wind ${windText(hour.windMs, windSpeedUnit)}`}>
                         <time>{hour.label}</time>
                         <span className="v4-day-hour-condition">
