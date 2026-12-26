@@ -13,7 +13,7 @@ import { wmoCodeToKind } from './weatherKind';
 import { wmoToDesc, wmoToIcon } from './wmoUtils';
 
 const BASE_PARAMS =
-  'current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day,cloud_cover&hourly=temperature_2m,relative_humidity_2m,weather_code,precipitation_probability,precipitation,is_day,cloud_cover,wind_speed_10m,wind_direction_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,wind_direction_10m_dominant&timezone=auto&forecast_days=16&wind_speed_unit=ms&timeformat=unixtime';
+  'current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day,cloud_cover&hourly=temperature_2m,relative_humidity_2m,weather_code,precipitation_probability,precipitation,is_day,cloud_cover,wind_speed_10m,wind_direction_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant&timezone=auto&forecast_days=16&wind_speed_unit=ms&timeformat=unixtime';
 
 function parseOpenMeteoRawBundle(
   primaryData: {
@@ -37,8 +37,6 @@ function parseOpenMeteoRawBundle(
     const tempMin = daily.temperature_2m_min?.[i];
     const tempMax = daily.temperature_2m_max?.[i];
     if (!Number.isFinite(tempMin) || !Number.isFinite(tempMax)) return [];
-    const sunriseVal = new Date((daily.sunrise?.[i] ?? t + 6 * 3600) * 1000);
-    const sunsetVal = new Date((daily.sunset?.[i] ?? t + 18 * 3600) * 1000);
     const { moonriseTime, moonsetTime } = getMoonriseMoonset(d, lat, lon, i);
     return [{
       date: d,
@@ -51,8 +49,6 @@ function parseOpenMeteoRawBundle(
       precipAccum: coalesceNumber(daily.precipitation_sum?.[i]),
       windSpeed: coalesceNumber(daily.wind_speed_10m_max[i]),
       windDeg: coalesceNumber(daily.wind_direction_10m_dominant[i]),
-      sunrise: sunriseVal,
-      sunset: sunsetVal,
       moonrise: moonriseTime,
       moonset: moonsetTime,
     }];
@@ -89,8 +85,6 @@ function parseOpenMeteoRawBundle(
       precipProb: Math.round(coalesceNumber(firstDay?.precipProb)),
       precipAccum: 0,
       feelsLike: currentTemp,
-      sunriseTime: firstDay ? firstDay.sunrise : new Date(Date.now() - 15000),
-      sunsetTime: firstDay ? firstDay.sunset : new Date(Date.now() + 15000),
       moonriseTime: firstDay?.moonrise,
       moonsetTime: firstDay?.moonset,
     },

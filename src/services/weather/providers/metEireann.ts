@@ -91,10 +91,9 @@ export function parseMetEireannForecast(xml: string, location: WeatherLocationIn
     const date = new Date(start);
     const representative = slots.reduce((best, slot) => (slot.precipAccum ?? 0) > (best.precipAccum ?? 0) ? slot : best);
     const probabilities = slots.flatMap(({ precipProb }) => precipProb === null ? [] : [precipProb]);
-    const { sunrise, sunset } = SunCalc.getTimes(new Date(start + 12 * HOUR), lat, lon);
     const { moonriseTime, moonsetTime } = getMoonriseMoonset(date, lat, lon);
     return {
-      date, sunrise, sunset, moonrise: moonriseTime, moonset: moonsetTime,
+      date, moonrise: moonriseTime, moonset: moonsetTime,
       tempMin: Math.min(...slots.map((slot) => slot.temp)), tempMax: Math.max(...slots.map((slot) => slot.temp)),
       kind: representative.kind, description: weatherKindToDesc(representative.kind), iconName: weatherKindToIcon(representative.kind, true),
       precipProb: probabilities.length ? Math.max(...probabilities) : NaN,
@@ -110,7 +109,7 @@ export function parseMetEireannForecast(xml: string, location: WeatherLocationIn
       temp: current.temp, feelsLike: current.temp, kind: current.kind, description: weatherKindToDesc(current.kind),
       iconName: current.iconName, humidity: current.humidity ?? 60, windSpeed: current.windSpeed ?? 0,
       windDeg: current.windDeg ?? 0, precipProb: current.precipProb ?? 0, precipAccum: current.precipAccum ?? 0,
-      sunriseTime: today.sunrise, sunsetTime: today.sunset, moonriseTime: today.moonrise, moonsetTime: today.moonset,
+      moonriseTime: today.moonrise, moonsetTime: today.moonset,
     },
   };
 }

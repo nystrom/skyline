@@ -120,13 +120,6 @@ async function fetchOpenWeatherRawBundle(
 
     const repItem = items[Math.floor(items.length / 2)] || items[0];
     const dateObj = startOfZonedDay(new Date((items[0].dt as number) * 1000), undefined, locOpts.offsetMinutes);
-    const sys = currentData.sys as { sunrise?: number; sunset?: number };
-    const sunriseTime = new Date((sys?.sunrise || Date.now() / 1000 - 15000) * 1000);
-    const sunsetTime = new Date((sys?.sunset || Date.now() / 1000 + 15000) * 1000);
-    const daySunrise = new Date(dateObj);
-    daySunrise.setHours(sunriseTime.getHours(), sunriseTime.getMinutes(), sunriseTime.getSeconds());
-    const daySunset = new Date(dateObj);
-    daySunset.setHours(sunsetTime.getHours(), sunsetTime.getMinutes(), sunsetTime.getSeconds());
     const { moonriseTime, moonsetTime } = getMoonriseMoonset(dateObj, lat, lon, d);
     const repWeather = (repItem.weather as Array<{ id?: number; description?: string; main?: string; icon?: string }>) || [];
     const repIcon = repWeather[0]?.icon || '01d';
@@ -148,21 +141,16 @@ async function fetchOpenWeatherRawBundle(
       precipAccum: totalPrecipAccum,
       windSpeed: totalWindSpeed / items.length,
       windDeg: avgWindDeg,
-      sunrise: daySunrise,
-      sunset: daySunset,
       moonrise: moonriseTime,
       moonset: moonsetTime,
     });
   }
 
-  const sys = currentData.sys as { sunrise?: number; sunset?: number; country?: string };
   const curMain = currentData.main as Record<string, number>;
   const curWeather = (currentData.weather as Array<{ id?: number; description?: string; main?: string; icon?: string }>) || [];
   const curWind = currentData.wind as { speed: number; deg: number };
   const curRain = currentData.rain as Record<string, number> | undefined;
   const curSnow = currentData.snow as Record<string, number> | undefined;
-  const currentSunrise = new Date((sys?.sunrise || Date.now() / 1000 - 15000) * 1000);
-  const currentSunset = new Date((sys?.sunset || Date.now() / 1000 + 15000) * 1000);
   const { moonriseTime: curMoonrise, moonsetTime: curMoonset } = getMoonriseMoonset(new Date(), lat, lon, 0);
   const currentPrecip = (curRain?.['1h'] || curRain?.['3h'] || 0) + (curSnow?.['1h'] || curSnow?.['3h'] || 0);
 
@@ -188,8 +176,6 @@ async function fetchOpenWeatherRawBundle(
       precipProb: Math.round(((list[0]?.pop as number) || 0) * 100),
       precipAccum: currentPrecip,
       feelsLike: Math.round(curMain.feels_like),
-      sunriseTime: currentSunrise,
-      sunsetTime: currentSunset,
       moonriseTime: curMoonrise,
       moonsetTime: curMoonset,
     },
