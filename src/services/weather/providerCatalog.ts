@@ -5,6 +5,8 @@ interface ProviderInfo {
   href: string;
   model?: string;
   viaOpenMeteo?: boolean;
+  /** Past readings only; not a forecast that can be chosen. */
+  observationsOnly?: boolean;
 }
 
 export const providerCatalog: Record<ForecastProvider, ProviderInfo> = {
@@ -25,7 +27,9 @@ export const providerCatalog: Record<ForecastProvider, ProviderInfo> = {
   ecmwf: { label: 'ECMWF IFS (global)', href: 'https://www.ecmwf.int/en/forecasts/datasets/open-data', model: 'ecmwf_ifs025' },
   arpae: { label: 'Open-Meteo', href: 'https://open-meteo.com/' },
   yr: { label: 'MET Norway (global, direct)', href: 'https://api.met.no/' },
+  metar: { label: 'Airport weather reports (Iowa Environmental Mesonet)', href: 'https://mesonet.agron.iastate.edu/ASOS/', observationsOnly: true },
   openweather: { label: 'OpenWeather', href: 'https://openweathermap.org/' },
 };
 
-export const forecastProviderIds = Object.keys(providerCatalog) as ForecastProvider[];
+export const forecastProviderIds = (Object.keys(providerCatalog) as ForecastProvider[])
+  .filter((id) => !providerCatalog[id].observationsOnly);

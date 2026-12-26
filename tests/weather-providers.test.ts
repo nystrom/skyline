@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getWeatherProvider } from '../src/services/weather/providerRegistry';
+import { parseMetarCsv, toHourlySlots } from '../src/services/weather/observations';
+import { WeatherKind } from '../src/services/weather/weatherKind';
 import { fetchAllWarnings } from '../src/services/weather/warningsService';
 import type { SavedLocation, UserSettings } from '../src/types';
 import { fetchWeatherForLocation, resolveProvider } from '../src/services/weather/weatherOrchestrator';
@@ -256,4 +258,66 @@ test('hours before the first reading are marked as missing, not copied', async (
   assert.ok(missing.length > 0);
   assert.ok(missing.every((event) => event.time.getTime() < Date.now() && event.sources?.length === 0));
   assert.ok(today.filter((event) => event.time.getTime() >= Date.now()).every((event) => !event.missing));
+});
+
+test('past hours show station readings in place of the forecast', async (t) => {
+  const now = Date.UTC(2026, 11, 26, 18, 30);
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const reading = (iso: string, temperature: number) => ({ properties: {
+    timestamp: iso, textDescription: 'Cloudy', icon: 'https://api.weather.gov/icons/land/day/ovc',
+    temperature: { value: temperature }, windSpeed: { value: 36 }, windDirection: { value: 270 },
+  } });
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = new URL(input);
+    if (url.hostname === 'api.open-meteo.com') return Response.json(forecast(3, 8, 30));
+    if (url.pathname.startsWith('/points/')) {
+      return Response.json({ properties: { observationStations: 'https://api.weather.gov/stations-list' } });
+    }
+    if (url.pathname === '/stations-list') return Response.json({ features: [{ id: 'https://api.weather.gov/stations/KTEST' }] });
+    if (url.pathname === '/stations/KTEST/observations') return Response.json({ features: [
+      reading('2026-12-26T14:52:00+00:00', -3),
+      reading('2026-12-26T14:30:00+00:00', 20),
+    ] });
+    return new Response(null, { status: 404 });
+  });
+
+  const washington = { id: 'dc', label: 'Washington', country: 'US', lat: 38.8951, lon: -77.0364 };
+  const { data } = await fetchWeatherForLocation(washington, { ...settings, provider: 'arpae' }, undefined, true);
+  const hour = (utc: number) => data.daily[0].timelineEvents.find((event) =>
+    event.type === 'hourly_status' && event.time.getTime() === Date.UTC(2026, 11, 26, utc))!;
+  // The reading nearest 15:00 replaces the forecast for that hour.
+  assert.equal(hour(15).temp, -3);
+  assert.equal(hour(15).windSpeed, 10);
+  assert.deepEqual(hour(15).sources, ['nws']);
+  assert.ok(data.forecastProviders?.includes('nws'));
+  assert.equal(hour(16).temp, 8);
+});
+
+test('airport reports are read into conditions, wind and temperature', () => {
+  const [rain, calm, ...rest] = parseMetarCsv([
+    'station,valid,tmpc,skyc1,skyc2,skyc3,wxcodes,sknt,drct,relh,p01m',
+    'LSZH,2026-12-26 15:50,6.00,FEW,BKN,,-RA VCSH,10.00,210.00,93.29,0.20',
+    'LSZH,2026-12-26 16:20,5.00,SCT,,,,0.00,,93.00,0.00',
+    'LSZH,2026-12-26 16:50,,OVC,,,,2.00,200.00,93.00,0.00',
+  ].join('\n'));
+  assert.equal(rest.length, 0, 'a report without a temperature is skipped');
+  assert.equal(rain.time.toISOString(), '2026-12-26T15:50:00.000Z');
+  assert.equal(rain.kind, 'rain_light');
+  assert.equal(Math.round(rain.windSpeed!), 5);
+  assert.equal(calm.kind, 'partly_cloudy');
+  assert.ok(Number.isNaN(calm.windDeg));
+});
+
+test('a report without a sky condition keeps its temperature', () => {
+  const at = (iso: string, temp: number, kind?: WeatherKind) => ({
+    time: new Date(iso), temp, kind, windSpeed: 1, windDeg: 0, humidity: 50, precipAccum: 0,
+  });
+  const slots = toHourlySlots([
+    at('2026-12-26T04:52:00Z', 1),
+    at('2026-12-26T05:52:00Z', 0.5, WeatherKind.Clear),
+    at('2026-12-26T09:00:00Z', 2),
+  ], 'metar', Date.parse('2026-12-26T12:00:00Z'));
+  assert.deepEqual(slots.map((slot) => [slot.time.getUTCHours(), slot.temp, slot.kind]),
+    // 09:00 has no sky report within an hour, so it is left out.
+    [[5, 1, 'clear'], [6, 0.5, 'clear']]);
 });

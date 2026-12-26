@@ -293,7 +293,8 @@ export function interpolateHourlyGrid(
       precipAccum: 0,
       humidity: coalesceNumber(skySource?.humidity, 60),
       interpolated: true,
-      missing: !prev,
+      // A past hour nobody reported stays blank; only future gaps are filled.
+      missing: !prev || t + 3600_000 <= Date.now(),
       // A filled gap is credited to the hour it was copied from.
       provider: skySource?.provider,
       precipProbProvider: skySource?.precipProbProvider,
