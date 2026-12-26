@@ -7,7 +7,7 @@ import { getMoonPhase } from '../../services/weather/moonUtils';
 
 function degreesToCompass(deg: number): string {
   const dirs = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
-  return dirs[Math.round(deg / 22.5) % 16];
+  return Number.isFinite(deg) ? dirs[Math.round(deg / 22.5) % 16] : '';
 }
 
 function formatHourLabel(date: Date, clockFormat: '12h' | '24h', timeZone?: string): string {
@@ -293,7 +293,7 @@ function hourlyFromEvents(
       prob: e.precipProb ?? 0,
       mm,
       windMs: e.windSpeed ?? 0,
-      windDeg: e.windDeg ?? 0,
+      windDeg: e.windDeg ?? NaN,
       cond: kindToIcon(e.kind, isNight),
       intensity: intensityLabel(mm),
     };
@@ -457,8 +457,8 @@ export function adaptWeatherData(
     hiC: data.daily[0]?.tempMax ?? data.current.temp,
     loC: data.daily[0]?.tempMin ?? data.current.temp,
     windKmh,
-    windDeg: data.current.windDeg ?? 0,
-    windDir: degreesToCompass(data.current.windDeg ?? 0),
+    windDeg: data.current.windDeg ?? NaN,
+    windDir: degreesToCompass(data.current.windDeg ?? NaN),
     humidity: data.current.humidity,
     sunrise: formatTimeShort(data.current.sunriseTime, clockFormat, timeZone),
     sunset: formatTimeShort(data.current.sunsetTime, clockFormat, timeZone),

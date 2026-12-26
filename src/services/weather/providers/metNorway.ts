@@ -125,7 +125,7 @@ export function parseMetNorwayForecast(
       kind, description: weatherKindToDesc(kind), iconName: weatherKindToIcon(kind, true),
       precipProb: probabilities.length ? Math.max(...probabilities) : NaN,
       precipAccum: slots.reduce((total, slot) => total + (slot.precipAccum ?? 0), 0),
-      windSpeed: midday.windSpeed ?? 0, windDeg: midday.windDeg ?? 0,
+      windSpeed: midday.windSpeed ?? 0, windDeg: midday.windDeg ?? NaN,
     };
   }).filter(({ date }) => formatDayKeyAtLocation(date, { timeZone, offsetMinutes }) >= today);
   const day = dailyPoints[0];
@@ -136,7 +136,7 @@ export function parseMetNorwayForecast(
     current: {
       temp: current.temp, feelsLike: current.temp, kind: current.kind, description: weatherKindToDesc(current.kind),
       iconName: current.iconName, humidity: current.humidity ?? 60, windSpeed: current.windSpeed ?? 0,
-      windDeg: current.windDeg ?? 0, precipProb: current.precipProb ?? 0, precipAccum: current.precipAccum ?? 0,
+      windDeg: current.windDeg ?? NaN, precipProb: current.precipProb ?? 0, precipAccum: current.precipAccum ?? 0,
       moonriseTime: day.moonrise, moonsetTime: day.moonset,
     },
   };
