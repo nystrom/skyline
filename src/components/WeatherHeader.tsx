@@ -84,11 +84,8 @@ function SettingsDialog({ settings, onSave, onClose }: {
             choices={Array.from(new Set([5, 10, 15, 30, 60, values.refreshIntervalMinutes])).sort((a, b) => a - b).map((min) => [min, `${min} min`])} />
         </SettingGroup>
         <SettingGroup label="Hourly timeline">
-          <label className="sky-setting-row">Sunrise and sunset
-            <input type="checkbox" checked={values.showSunriseSunset} onChange={(event) => set('showSunriseSunset')(event.target.checked)} />
-          </label>
-          <label className="sky-setting-row">Moonrise and moonset
-            <input type="checkbox" checked={values.showMoonriseMoonset} onChange={(event) => set('showMoonriseMoonset')(event.target.checked)} />
+          <label className="sky-setting-row">Sun and moon rise and set
+            <input type="checkbox" checked={values.showSunMoonTimes} onChange={(event) => set('showSunMoonTimes')(event.target.checked)} />
           </label>
         </SettingGroup>
         <details className="sky-setting-group" onToggle={(event) => {

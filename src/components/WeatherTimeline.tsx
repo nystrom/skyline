@@ -219,11 +219,8 @@ function getSpecialOverlayDots(
 
   const hourSpecials = specialEvents.filter((evt) => {
     if (evt.time.getTime() < startMs || evt.time.getTime() >= endMs) return false;
-    if (evt.type === 'sunrise' || evt.type === 'sunset') {
-      return settings.showSunriseSunset;
-    }
-    if (evt.type === 'moonrise' || evt.type === 'moonset') {
-      return settings.showMoonriseMoonset;
+    if (['sunrise', 'sunset', 'moonrise', 'moonset'].includes(evt.type)) {
+      return settings.showSunMoonTimes;
     }
     return false;
   });

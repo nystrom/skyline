@@ -468,8 +468,7 @@ export interface HomeV4Props {
   alertStatus: WeatherAlertStatus;
   currentConditionsRef?: Ref<HTMLDivElement>;
   colorScheme: 'light' | 'dark';
-  showSunriseSunset: boolean;
-  showMoonriseMoonset: boolean;
+  showSunMoonTimes: boolean;
   warnings: WeatherWarning[];
 }
 
@@ -495,7 +494,7 @@ function hourDayCaption(h: WxHour): string {
 
 export function HomeV4({
   s, units, windSpeedUnit, precipUnit, clockFormat, timeZone, timeZoneOffsetMinutes, country, alertStatus, currentConditionsRef,
-  colorScheme, showSunriseSunset, showMoonriseMoonset, warnings,
+  colorScheme, showSunMoonTimes, warnings,
 }: HomeV4Props): ReactElement {
   const sky = applyScheme(computeSkyTheme(s.cond, s.sunriseMin, s.sunsetMin, s.nowMin), colorScheme);
   const theme = deriveV4Theme(sky);
@@ -553,9 +552,7 @@ export function HomeV4({
   const nowMs = Date.now();
   const hourlyWindow = hours.length * 60;
   const markers = s.markers.flatMap((marker) => {
-    const sun = marker.kind === 'sunrise' || marker.kind === 'sunset';
-    if (sun && !showSunriseSunset) return [];
-    if (!sun && !showMoonriseMoonset) return [];
+    if (!showSunMoonTimes) return [];
     const minutesFromNow = (marker.at - nowMs) / 60000;
     if (minutesFromNow <= 0 || minutesFromNow >= hourlyWindow) return [];
     return [{ ...marker, minutesFromNow }];

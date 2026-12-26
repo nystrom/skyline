@@ -8,7 +8,7 @@ import { fetchWeatherForLocation, resolveProvider } from '../src/services/weathe
 const settings: UserSettings = {
   apiKey: '', city: '', provider: 'auto', theme: 'system', tempUnit: 'C',
   windSpeedUnit: 'm/s', precipUnit: 'mm/h', clockFormat: '24h', units: 'metric',
-  showSunriseSunset: true, showMoonriseMoonset: true, refreshIntervalMinutes: 10,
+  showSunMoonTimes: true, refreshIntervalMinutes: 10,
 };
 
 const alba: SavedLocation = { id: 'alba', label: 'Alba', country: 'IT', lat: 44.7007, lon: 8.0358 };

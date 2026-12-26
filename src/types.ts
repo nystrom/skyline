@@ -126,8 +126,7 @@ export interface UserSettings {
   windSpeedUnit: 'm/s' | 'kph' | 'mph' | 'knots';
   precipUnit: 'mm/h' | 'cm/h' | 'in/h';
   clockFormat: '12h' | '24h';
-  showSunriseSunset: boolean;
-  showMoonriseMoonset: boolean;
+  showSunMoonTimes: boolean;
   /** Auto-refresh interval for forecasts (also used as in-memory cache TTL). */
   refreshIntervalMinutes: number;
   units: 'metric' | 'imperial'; // Kept for general fallback/compatibility

@@ -43,7 +43,7 @@ This is a React 19 + TypeScript + Vite app styled with Tailwind CSS v4. It rende
 - `DailyForecast` — one calendar day with `timelineEvents[]`.
 - `WeatherData` — full response including `current` conditions, `daily[]`, timezone fields, and `forecastDayCount`/`realForecastDayCount`.
 - `WeatherWarning` — a weather alert with severity, event, and time window.
-- `UserSettings` — persisted preferences (provider, units, theme, clock format, refresh interval, show sunrise/moonrise toggles).
+- `UserSettings` — persisted preferences (provider, units, theme, clock format, refresh interval, sun and moon times toggle).
 - `WeatherKind` (`src/services/weather/weatherKind.ts`) — canonical enum of ~35 condition kinds shared across all providers. Values match the background image filenames in `assets/images/weather/`.
 
 ### Components

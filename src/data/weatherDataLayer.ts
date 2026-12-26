@@ -12,6 +12,7 @@ import {
 const ACTIVE_LOCATION_KEY = 'sky_timeline_active_location';
 const THEME_KEY = 'sky_timeline_theme';
 const REFRESH_MINUTES_KEY = 'sky_timeline_refresh_minutes';
+const SUN_MOON_KEY = 'sky_timeline_show_sun_moon_times';
 
 export interface WeatherDataSnapshot {
   settings: UserSettings;
@@ -62,6 +63,14 @@ function isResolvedLocation(location?: SavedLocation): location is SavedLocation
     Number.isFinite(location.lon) && Math.abs(location.lat) <= 90 && Math.abs(location.lon) <= 180;
 }
 
+/** Falls back to the two older settings: hidden only if both had been turned off. */
+function readShowSunMoonTimes(storage: StorageLike): boolean {
+  const saved = storage.getItem(SUN_MOON_KEY);
+  if (saved !== null) return saved !== 'false';
+  return storage.getItem('sky_timeline_show_sunrise_sunset') !== 'false' ||
+    storage.getItem('sky_timeline_show_moonrise_moonset') !== 'false';
+}
+
 function readSettings(storage: StorageLike, envApiKey: string): UserSettings {
   const activeLocation = readJson<SavedLocation>(storage, ACTIVE_LOCATION_KEY);
   const refresh = Number.parseInt(storage.getItem(REFRESH_MINUTES_KEY) || '10', 10);
@@ -76,8 +85,7 @@ function readSettings(storage: StorageLike, envApiKey: string): UserSettings {
     windSpeedUnit: (storage.getItem('sky_timeline_wind_speed_unit') as UserSettings['windSpeedUnit']) || 'm/s',
     precipUnit: (storage.getItem('sky_timeline_precip_unit') as UserSettings['precipUnit']) || 'mm/h',
     clockFormat: (storage.getItem('sky_timeline_clock_format') as UserSettings['clockFormat']) || '24h',
-    showSunriseSunset: storage.getItem('sky_timeline_show_sunrise_sunset') !== 'false',
-    showMoonriseMoonset: storage.getItem('sky_timeline_show_moonrise_moonset') !== 'false',
+    showSunMoonTimes: readShowSunMoonTimes(storage),
     refreshIntervalMinutes: Number.isFinite(refresh) ? Math.min(120, Math.max(1, refresh)) : 10,
   };
 }
@@ -118,8 +126,7 @@ export function createWeatherDataLayer(options: WeatherDataLayerOptions = {}): W
       apiKey: 'sky_timeline_openweather_key', city: 'sky_timeline_city', units: 'sky_timeline_units',
       provider: 'sky_timeline_provider', theme: THEME_KEY, tempUnit: 'sky_timeline_temp_unit',
       windSpeedUnit: 'sky_timeline_wind_speed_unit', precipUnit: 'sky_timeline_precip_unit',
-      clockFormat: 'sky_timeline_clock_format', showSunriseSunset: 'sky_timeline_show_sunrise_sunset',
-      showMoonriseMoonset: 'sky_timeline_show_moonrise_moonset',
+      clockFormat: 'sky_timeline_clock_format', showSunMoonTimes: SUN_MOON_KEY,
       refreshIntervalMinutes: REFRESH_MINUTES_KEY,
     };
     for (const key of Object.keys(changes) as (keyof UserSettings)[]) {
