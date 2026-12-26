@@ -378,6 +378,7 @@ html:has(.sky-dialog[open]) { overflow: hidden; }
 .v4-day-hour-precip { color: var(--sky-accent); text-align: right; }
 .v4-day-hour-precip[data-dry] { color: var(--sky-muted); }
 .v4-day-hour-wind { justify-content: flex-end; color: var(--sky-muted); white-space: nowrap; }
+.v4-day-hours li.is-missing { color: var(--sky-muted); }
 .v4-day-hours strong { text-align: right; font-size: 14px; }
 .v4-day-hours-empty { padding-block: 12px; color: var(--sky-muted); font-size: 14px; }
 .v4-day-alerts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }

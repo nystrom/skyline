@@ -35,6 +35,8 @@ export interface WxHour {
   cond: WxIconType;
   intensity: string | null;
   sources: ForecastProvider[];
+  /** No data for this hour; show a dash. */
+  missing?: boolean;
 }
 
 export type WxDayPart = 'morning' | 'afternoon' | 'night';

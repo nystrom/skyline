@@ -922,7 +922,15 @@ export function HomeV4({
                 {detailDay.hours.length > 0 ? (
                   <>
                   <ul ref={dayHoursRef} className={`v4-day-hours${isToday ? ' is-today' : ''}`} aria-label={`Hourly forecast for ${detailDay.dateLabel}`}>
-                    {detailDay.hours.map((hour) => (
+                    {detailDay.hours.map((hour) => hour.missing ? (
+                      <li key={hour.at} className="is-missing" aria-label={`${hour.label}: no data`}>
+                        <time>{hour.label}</time>
+                        <span>—</span>
+                        <span />
+                        <span />
+                        <strong>—</strong>
+                      </li>
+                    ) : (
                       <li key={hour.at} aria-current={hour.at === currentHourAt ? 'time' : undefined} aria-label={`${hour.label}: ${COND_LABEL[hour.cond] ?? hour.cond}, ${fmt(hour.t)}, ${hour.prob}% chance of precipitation, wind ${windText(hour.windMs, windSpeedUnit)}`}>
                         <time>{hour.label}</time>
                         <span className="v4-day-hour-condition">

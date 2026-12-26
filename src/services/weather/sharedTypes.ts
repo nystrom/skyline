@@ -19,6 +19,8 @@ export interface StandardHourlyPoint extends ForecastProvenance {
   humidity: number;
   /** True when this hour was synthesized to fill a gap in provider data. */
   interpolated?: boolean;
+  /** True for hours before any provider's first reading; their values are placeholders. */
+  missing?: boolean;
   warnings?: WeatherWarning[];
 }
 
