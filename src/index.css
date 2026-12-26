@@ -358,6 +358,9 @@ html:has(.sky-dialog[open]) { overflow: hidden; }
 .v4-day-detail-summary { display: flex; align-items: center; gap: 14px; padding-bottom: 14px; }
 .v4-day-detail h3 { margin: 4px 0 7px; color: var(--sky-muted); font-size: 13px; font-weight: 700; }
 .v4-day-hours { border-top: 1px solid var(--sky-border); }
+/* Scrolls on its own, so the alerts above it stay in view. */
+.v4-day-hours.is-today { max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
+.v4-day-hours li[aria-current] { background: color-mix(in srgb, var(--sky-accent) 14%, transparent); }
 .v4-day-hours li {
   display: grid;
   grid-template-columns: 46px minmax(0, 1fr) 36px 84px 42px;
