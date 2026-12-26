@@ -806,7 +806,6 @@ export function HomeV4({
             </div>
           </div>}
         </div>
-        <ForecastCredits providers={sourcesOf(hours)} label="Hourly forecast data sources" />
       </section>
 
       <section className="v4-days" aria-label="Daily forecast">
