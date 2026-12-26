@@ -3,6 +3,7 @@ import test from 'node:test';
 import { getWeatherProvider } from '../src/services/weather/providerRegistry';
 import { parseMetarCsv, toHourlySlots } from '../src/services/weather/observations';
 import { WeatherKind } from '../src/services/weather/weatherKind';
+import { mergeRawHourlyLayers } from '../src/services/weather/forecastNormalize';
 import { fetchAllWarnings } from '../src/services/weather/warningsService';
 import type { SavedLocation, UserSettings } from '../src/types';
 import { fetchWeatherForLocation, resolveProvider } from '../src/services/weather/weatherOrchestrator';
@@ -320,4 +321,13 @@ test('a report without a sky condition keeps its temperature', () => {
   assert.deepEqual(slots.map((slot) => [slot.time.getUTCHours(), slot.temp, slot.kind]),
     // 09:00 has no sky report within an hour, so it is left out.
     [[5, 1, 'clear'], [6, 0.5, 'clear']]);
+});
+
+test('a report without wind takes the forecast wind, not calm', () => {
+  const slot = (windSpeed: number | null, temp: number) => ({
+    time: new Date('2026-12-26T05:00:00Z'), temp, windSpeed, windDeg: windSpeed === null ? NaN : 90,
+    precipProb: 0, precipAccum: 0, humidity: 50,
+  });
+  const [merged] = mergeRawHourlyLayers([[slot(null, 1)], [slot(4, 9)]]);
+  assert.deepEqual([merged.temp, merged.windSpeed, merged.windDeg], [1, 4, 90]);
 });

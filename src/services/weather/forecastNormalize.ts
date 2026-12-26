@@ -48,9 +48,14 @@ export function mergeRawHourlyLayers(layers: RawHourlySlot[][]): RawHourlySlot[]
       if (!isObservedSlot(slot)) continue;
       const key = hourKey(slot.time);
       const fallback = observed.get(key);
-      observed.set(key, slot.precipProb == null && fallback?.precipProb != null
+      let merged = slot.precipProb == null && fallback?.precipProb != null
         ? { ...slot, precipProb: fallback.precipProb, precipProbProvider: fallback.precipProbProvider ?? fallback.provider }
-        : slot);
+        : slot;
+      // A report without wind must not read as calm.
+      if (merged.windSpeed == null && fallback?.windSpeed != null) {
+        merged = { ...merged, windSpeed: fallback.windSpeed, windDeg: fallback.windDeg };
+      }
+      observed.set(key, merged);
     }
   }
 
