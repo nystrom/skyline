@@ -55,7 +55,8 @@ export function assembleTimelineAndForecasts(
         humidity: pt.humidity,
         colorTheme: pt.precipProb > 40 ? 'blue' : pt.temp > 24 ? 'amber' : 'slate',
         warnings: pt.warnings,
-        sources: [...new Set([pt.provider, pt.precipProbProvider].filter((id) => id !== undefined))],
+        missing: pt.missing,
+        sources: pt.missing ? [] : [...new Set([pt.provider, pt.precipProbProvider].filter((id) => id !== undefined))],
       });
     });
 

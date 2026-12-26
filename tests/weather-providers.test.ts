@@ -239,3 +239,21 @@ test('a variable wind direction is not reported as north', async (t) => {
   const hours = data.daily[1].timelineEvents.filter((event) => event.type === 'hourly_status');
   assert.ok(hours.length && hours.every((event) => Number.isNaN(event.windDeg)));
 });
+
+test('hours before the first reading are marked as missing, not copied', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 26, 12) });
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    if (new URL(input).hostname !== 'api.open-meteo.com') return new Response(null, { status: 404 });
+    const body = forecast(3, 8, 30);
+    const from = body.hourly.time.findIndex((time) => time >= Date.now() / 1000);
+    return Response.json({ ...body, hourly: Object.fromEntries(
+      Object.entries(body.hourly).map(([key, values]) => [key, (values as unknown[]).slice(from)])) });
+  });
+
+  const { data } = await fetchWeatherForLocation(alba, settings, undefined, true);
+  const today = data.daily[0].timelineEvents.filter((event) => event.type === 'hourly_status');
+  const missing = today.filter((event) => event.missing);
+  assert.ok(missing.length > 0);
+  assert.ok(missing.every((event) => event.time.getTime() < Date.now() && event.sources?.length === 0));
+  assert.ok(today.filter((event) => event.time.getTime() >= Date.now()).every((event) => !event.missing));
+});

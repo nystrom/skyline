@@ -506,6 +506,13 @@ export function HomeV4({
   const sky = applyScheme(computeSkyTheme(s.cond, s.sunriseMin, s.sunsetMin, s.nowMin), colorScheme);
   const theme = deriveV4Theme(sky);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const dayHoursRef = useRef<HTMLUListElement>(null);
+  // Today's list opens at the current hour. This runs after the dialog is shown, so it has a layout.
+  useLayoutEffect(() => {
+    const list = dayHoursRef.current;
+    const current = list?.querySelector<HTMLElement>('[aria-current="time"]');
+    if (list && current) list.scrollTop = current.offsetTop - list.offsetTop;
+  }, [detail]);
   const hoursRef = useRef<HTMLDivElement>(null);
   const hourlyId = useId();
   const curveId = useId();
@@ -650,10 +657,7 @@ export function HomeV4({
   const isToday = detailDay != null && detailDay.key === today?.key;
   // Today's view also points to alerts that start on a later day, so none go unseen.
   const laterAlerts = isToday ? warnings.filter((w) => dayKey(w.starts) > detailDay.key) : [];
-  // Today starts at the current hour; other days show in full.
-  const dayHours = detailDay
-    ? isToday ? detailDay.hours.filter((hour) => hour.at + 3_600_000 > nowMs) : detailDay.hours
-    : [];
+  const currentHourAt = isToday ? detailDay.hours.find((hour) => hour.at + 3_600_000 > nowMs)?.at : undefined;
   const alertText = (w: WeatherWarning) => (
     <>
       <div style={{ fontSize: 15, fontWeight: 650 }}>{w.event}</div>
@@ -678,7 +682,7 @@ export function HomeV4({
                 <span className="v4-temp">{fmtTemp(s.tempC, units)}</span>
                 <span className="v4-temp-unit" style={{ color: theme.accentBlue }}>°{units}</span>
               </div>
-              <div className="v4-high-low">High {fmt(s.hiC)} <span aria-hidden="true">·</span> Low {fmt(s.loC)}</div>
+              <div className="v4-high-low">Low {fmt(s.loC)} <span aria-hidden="true">·</span> High {fmt(s.hiC)}</div>
             </div>
             <div className="v4-current-icon">
               {weatherIcon(s.cond, 64, theme.icon)}
@@ -907,7 +911,7 @@ export function HomeV4({
                   <div>
                     <div style={{ fontSize: 16 }}>{detailDay.note || COND_LABEL[detailDay.cond] || detailDay.cond}</div>
                     <div style={{ marginTop: 4, fontSize: 18 }}>
-                      High {fmt(detailDay.hiC)} · Low {fmt(detailDay.loC)}
+                      Low {fmt(detailDay.loC)} · High {fmt(detailDay.hiC)}
                     </div>
                     <div style={{ marginTop: 4, color: 'var(--sky-muted)', fontSize: 14 }}>
                       {detailDay.prob}% chance of precipitation
@@ -915,11 +919,19 @@ export function HomeV4({
                   </div>
                 </div>
                 <h3>Hourly forecast</h3>
-                {dayHours.length > 0 ? (
+                {detailDay.hours.length > 0 ? (
                   <>
-                  <ul className="v4-day-hours" aria-label={`Hourly forecast for ${detailDay.dateLabel}`}>
-                    {dayHours.map((hour) => (
-                      <li key={hour.at} aria-label={`${hour.label}: ${COND_LABEL[hour.cond] ?? hour.cond}, ${fmt(hour.t)}, ${hour.prob}% chance of precipitation, wind ${windText(hour.windMs, windSpeedUnit)}`}>
+                  <ul ref={dayHoursRef} className={`v4-day-hours${isToday ? ' is-today' : ''}`} aria-label={`Hourly forecast for ${detailDay.dateLabel}`}>
+                    {detailDay.hours.map((hour) => hour.missing ? (
+                      <li key={hour.at} className="is-missing" aria-label={`${hour.label}: no data`}>
+                        <time>{hour.label}</time>
+                        <span>—</span>
+                        <span />
+                        <span />
+                        <strong>—</strong>
+                      </li>
+                    ) : (
+                      <li key={hour.at} aria-current={hour.at === currentHourAt ? 'time' : undefined} aria-label={`${hour.label}: ${COND_LABEL[hour.cond] ?? hour.cond}, ${fmt(hour.t)}, ${hour.prob}% chance of precipitation, wind ${windText(hour.windMs, windSpeedUnit)}`}>
                         <time>{hour.label}</time>
                         <span className="v4-day-hour-condition">
                           <span aria-hidden="true">{weatherIcon(hour.cond, 26, theme.icon)}</span>
@@ -936,7 +948,7 @@ export function HomeV4({
                       </li>
                     ))}
                   </ul>
-                  <ForecastCredits providers={sourcesOf(dayHours)} label={`Data sources for ${detailDay.dateLabel}`} />
+                  <ForecastCredits providers={sourcesOf(detailDay.hours)} label={`Data sources for ${detailDay.dateLabel}`} />
                   </>
                 ) : (
                   <p className="v4-day-hours-empty">Hourly forecast unavailable for this day.</p>

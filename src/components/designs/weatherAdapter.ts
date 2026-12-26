@@ -297,6 +297,7 @@ function hourlyFromEvents(
       cond: kindToIcon(e.kind, isNight),
       intensity: intensityLabel(mm),
       sources: e.sources ?? [],
+      missing: e.missing,
     };
   });
 }
@@ -365,7 +366,7 @@ export function pickPartIcon(icons: WxIconType[]): WxIconType | undefined {
 
 function dayParts(events: WeatherTimelineEvent[], timeZone?: string): WxDayForecast['parts'] {
   const parts: WxDayForecast['parts'] = {};
-  const hourly = events.filter((e) => e.type === 'hourly_status' || e.type === 'now');
+  const hourly = events.filter((e) => (e.type === 'hourly_status' || e.type === 'now') && !e.missing);
   for (const { part, from, to } of DAY_PARTS) {
     const icons = hourly
       .filter((e) => {

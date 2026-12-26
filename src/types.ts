@@ -38,6 +38,8 @@ export interface WeatherTimelineEvent {
   warnings?: WeatherWarning[];
   /** Providers that supplied this hour's forecast. */
   sources?: ForecastProvider[];
+  /** No provider covers this hour; don't present its values as a forecast. */
+  missing?: boolean;
 }
 
 export interface DailyForecast {
