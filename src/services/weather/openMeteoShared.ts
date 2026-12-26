@@ -48,7 +48,7 @@ function parseOpenMeteoRawBundle(
       precipProb: coalesceNumber(daily.precipitation_probability_max?.[i], NaN),
       precipAccum: coalesceNumber(daily.precipitation_sum?.[i]),
       windSpeed: coalesceNumber(daily.wind_speed_10m_max[i]),
-      windDeg: coalesceNumber(daily.wind_direction_10m_dominant[i]),
+      windDeg: coalesceNumber(daily.wind_direction_10m_dominant[i], NaN),
       moonrise: moonriseTime,
       moonset: moonsetTime,
     }];
@@ -81,7 +81,7 @@ function parseOpenMeteoRawBundle(
       iconName: wmoToIcon(effectiveCode, current.is_day === 1),
       humidity: coalesceNumber(current.relative_humidity_2m, 60),
       windSpeed: coalesceNumber(current.wind_speed_10m),
-      windDeg: coalesceNumber(current.wind_direction_10m),
+      windDeg: coalesceNumber(current.wind_direction_10m, NaN),
       precipProb: Math.round(coalesceNumber(firstDay?.precipProb)),
       precipAccum: 0,
       feelsLike: currentTemp,

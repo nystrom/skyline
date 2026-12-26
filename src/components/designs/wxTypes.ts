@@ -40,6 +40,8 @@ export interface WxHour {
 export type WxDayPart = 'morning' | 'afternoon' | 'night';
 
 export interface WxDayForecast {
+  /** Local calendar day, YYYY-MM-DD. */
+  key: string;
   day: string;
   dateNum: number;
   dateLabel: string;

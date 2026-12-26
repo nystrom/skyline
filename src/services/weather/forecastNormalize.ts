@@ -158,7 +158,8 @@ function rawSlotToStandard(slot: RawHourlySlot, interpolated: boolean): Standard
     description,
     iconName: slot.iconName ?? weatherKindToIcon(kind, isDay),
     windSpeed: coalesceNumber(slot.windSpeed),
-    windDeg: coalesceNumber(slot.windDeg),
+    // NaN means variable or unknown; 0 would claim a northerly.
+    windDeg: coalesceNumber(slot.windDeg, NaN),
     precipProb,
     precipAccum: coalesceNumber(slot.precipAccum),
     humidity: coalesceNumber(slot.humidity, 60),
@@ -268,10 +269,10 @@ export function interpolateHourlyGrid(
       windDeg = interpolateAngleDeg(prev.windDeg, next.windDeg, ratio);
     } else if (skySource) {
       windSpeed = coalesceNumber(skySource.windSpeed, dailyForDay?.windSpeed ?? 0);
-      windDeg = coalesceNumber(skySource.windDeg, dailyForDay?.windDeg ?? 0);
+      windDeg = coalesceNumber(skySource.windDeg, NaN);
     } else {
       windSpeed = coalesceNumber(dailyForDay?.windSpeed);
-      windDeg = coalesceNumber(dailyForDay?.windDeg);
+      windDeg = coalesceNumber(dailyForDay?.windDeg, NaN);
     }
 
     const code = coalesceNumber(skySource?.weatherCode, 0);

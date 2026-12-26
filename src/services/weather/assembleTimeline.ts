@@ -49,7 +49,7 @@ export function assembleTimelineAndForecasts(
         iconName: pt.iconName,
         temp: Math.round(coalesceNumber(pt.temp)),
         windSpeed: Number(coalesceNumber(pt.windSpeed).toFixed(1)),
-        windDeg: coalesceNumber(pt.windDeg),
+        windDeg: coalesceNumber(pt.windDeg, NaN),
         precipProb: Math.round(coalesceNumber(pt.precipProb)),
         precipAccum: Number(coalesceNumber(pt.precipAccum).toFixed(1)),
         humidity: pt.humidity,

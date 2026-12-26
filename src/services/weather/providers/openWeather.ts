@@ -77,7 +77,7 @@ async function fetchOpenWeatherRawBundle(
       description,
       iconName,
       windSpeed: wind.speed,
-      windDeg: wind.deg,
+      windDeg: wind.deg ?? null,
       precipProb: ((item.pop as number) || 0) * 100,
       precipAccum: rainHour + snowHour,
       humidity: main.humidity,
@@ -115,7 +115,7 @@ async function fetchOpenWeatherRawBundle(
       if (it.pop && (it.pop as number) > maxPrecipProb) maxPrecipProb = it.pop as number;
       totalPrecipAccum += (rain?.['3h'] || rain?.['1h'] || 0) + (snow?.['3h'] || snow?.['1h'] || 0);
       totalWindSpeed += wind.speed;
-      avgWindDeg = wind.deg;
+      avgWindDeg = wind.deg ?? NaN;
     });
 
     const repItem = items[Math.floor(items.length / 2)] || items[0];
@@ -172,7 +172,7 @@ async function fetchOpenWeatherRawBundle(
       iconName: curIconName,
       humidity: curMain.humidity,
       windSpeed: curWind.speed,
-      windDeg: curWind.deg,
+      windDeg: curWind.deg ?? NaN,
       precipProb: Math.round(((list[0]?.pop as number) || 0) * 100),
       precipAccum: currentPrecip,
       feelsLike: Math.round(curMain.feels_like),

@@ -49,8 +49,7 @@ export function DesignView({ weatherData, settings, design, colorScheme, current
           alertStatus={weatherData.alertStatus ?? 'unavailable'}
           currentConditionsRef={currentConditionsRef}
           colorScheme={colorScheme}
-          showSunriseSunset={settings.showSunriseSunset}
-          showMoonriseMoonset={settings.showMoonriseMoonset}
+          showSunMoonTimes={settings.showSunMoonTimes}
           warnings={weatherData.alerts ?? weatherData.current.warnings ?? []}
         />
       );

@@ -8,7 +8,7 @@ import { fetchWeatherForLocation, resolveProvider } from '../src/services/weathe
 const settings: UserSettings = {
   apiKey: '', city: '', provider: 'auto', theme: 'system', tempUnit: 'C',
   windSpeedUnit: 'm/s', precipUnit: 'mm/h', clockFormat: '24h', units: 'metric',
-  showSunriseSunset: true, showMoonriseMoonset: true, refreshIntervalMinutes: 10,
+  showSunMoonTimes: true, refreshIntervalMinutes: 10,
 };
 
 const alba: SavedLocation = { id: 'alba', label: 'Alba', country: 'IT', lat: 44.7007, lon: 8.0358 };
@@ -221,4 +221,21 @@ test('each hour records which provider supplied it', async (t) => {
     .flatMap((event) => event.sources ?? []))];
   assert.deepEqual(sources(0), ['italiameteo']);
   assert.deepEqual(sources(4), ['arpae']);
+});
+
+test('a variable wind direction is not reported as north', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    if (new URL(input).hostname !== 'api.open-meteo.com') return new Response(null, { status: 404 });
+    const body = forecast(3, 8, 30);
+    const noDirection = body.hourly.time.map(() => null);
+    return Response.json({ ...body,
+      current: { ...body.current, wind_direction_10m: null },
+      hourly: { ...body.hourly, wind_direction_10m: noDirection },
+    });
+  });
+
+  const { data } = await fetchWeatherForLocation(alba, settings, undefined, true);
+  assert.ok(Number.isNaN(data.current.windDeg));
+  const hours = data.daily[1].timelineEvents.filter((event) => event.type === 'hourly_status');
+  assert.ok(hours.length && hours.every((event) => Number.isNaN(event.windDeg)));
 });
