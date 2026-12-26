@@ -7,6 +7,7 @@ import { fmtTemp } from './wxUtils';
 import { precipitationNarrative } from './precipitationNarrative';
 import { convertWindSpeed, formatDayKeyAtLocation, formatShortDateAtLocation, formatTimeAtLocation } from '../../utils/unitConverter';
 import type { UserSettings, WeatherAlertStatus, WeatherWarning } from '../../types';
+import { ForecastCredits } from '../ForecastCredits';
 
 const HOURLY_VISIBLE = 48;
 const HOUR_W = 46;
@@ -443,6 +444,11 @@ function conditionWord(cond: string): string {
   return 'Clear';
 }
 
+/** The providers behind a set of hours, in order of first appearance. */
+function sourcesOf(hours: WxHour[]) {
+  return [...new Set(hours.flatMap((hour) => hour.sources))];
+}
+
 function conditionSpell(hours: WxHour[], clockFormat: UserSettings['clockFormat'], timeZone?: string, offsetMinutes?: number): Narrative {
   const window = hours.slice(0, 18);
   const first = window[0];
@@ -806,6 +812,7 @@ export function HomeV4({
             </div>
           </div>}
         </div>
+        <ForecastCredits providers={sourcesOf(hours)} label="Hourly forecast data sources" />
       </section>
 
       <section className="v4-days" aria-label="Daily forecast">
@@ -916,6 +923,7 @@ export function HomeV4({
                 </div>
                 <h3>Hourly forecast</h3>
                 {dayHours.length > 0 ? (
+                  <>
                   <ul className="v4-day-hours" aria-label={`Hourly forecast for ${detailDay.dateLabel}`}>
                     {dayHours.map((hour) => (
                       <li key={hour.at} aria-label={`${hour.label}: ${COND_LABEL[hour.cond] ?? hour.cond}, ${fmt(hour.t)}, ${hour.prob}% chance of precipitation, wind ${windText(hour.windMs, windSpeedUnit)}`}>
@@ -935,6 +943,8 @@ export function HomeV4({
                       </li>
                     ))}
                   </ul>
+                  <ForecastCredits providers={sourcesOf(dayHours)} label={`Data sources for ${detailDay.dateLabel}`} />
+                  </>
                 ) : (
                   <p className="v4-day-hours-empty">Hourly forecast unavailable for this day.</p>
                 )}

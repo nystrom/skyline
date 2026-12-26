@@ -6,7 +6,7 @@
 import type { ForecastProvider, WeatherData, WeatherWarning } from '../../types';
 import type { WeatherKind } from './weatherKind';
 
-export interface StandardHourlyPoint {
+export interface StandardHourlyPoint extends ForecastProvenance {
   time: Date;
   temp: number;
   kind: WeatherKind;

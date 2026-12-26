@@ -1,3 +1,5 @@
+import type { ForecastProvider } from '../../types';
+
 export type WxIconType =
   | 'clear'
   | 'clear-night'
@@ -32,6 +34,7 @@ export interface WxHour {
   windDeg: number;
   cond: WxIconType;
   intensity: string | null;
+  sources: ForecastProvider[];
 }
 
 export type WxDayPart = 'morning' | 'afternoon' | 'night';

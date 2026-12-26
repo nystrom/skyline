@@ -206,6 +206,23 @@ test('sunrise and sunset are calculated from the date and place', async (t) => {
   }
 });
 
+test('each hour records which provider supplied it', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = new URL(input);
+    if (url.hostname !== 'api.open-meteo.com') return new Response(null, { status: 404 });
+    return Response.json(url.searchParams.get('models') === 'italia_meteo_arpae_icon_2i'
+      ? forecast(2, 2, 10)
+      : forecast(5, 8, 30));
+  });
+
+  const { data } = await fetchWeatherForLocation(alba, settings, undefined, true);
+  const sources = (day: number) => [...new Set(data.daily[day].timelineEvents
+    .filter((event) => event.type === 'hourly_status')
+    .flatMap((event) => event.sources ?? []))];
+  assert.deepEqual(sources(0), ['italiameteo']);
+  assert.deepEqual(sources(4), ['arpae']);
+});
+
 test('a variable wind direction is not reported as north', async (t) => {
   t.mock.method(globalThis, 'fetch', async (input: string) => {
     if (new URL(input).hostname !== 'api.open-meteo.com') return new Response(null, { status: 404 });

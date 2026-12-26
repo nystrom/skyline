@@ -296,6 +296,7 @@ function hourlyFromEvents(
       windDeg: e.windDeg ?? NaN,
       cond: kindToIcon(e.kind, isNight),
       intensity: intensityLabel(mm),
+      sources: e.sources ?? [],
     };
   });
 }
