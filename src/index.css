@@ -313,10 +313,11 @@ html:has(.sky-dialog[open]) { overflow: hidden; }
 .v4-high-low { margin-top: 7px; color: var(--v4-panel-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .v4-high-low span { margin-inline: 3px; }
 .v4-current-icon { display: grid; gap: 4px; justify-items: center; text-align: center; color: var(--v4-panel-muted); font-size: 14px; }
-.v4-summary-button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; width: 100%; padding: 7px 0; margin-top: 6px; text-align: left; font-size: 15px; font-weight: 630; }
+.v4-summary-button, .v4-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; width: 100%; padding: 7px 0; margin-top: 6px; text-align: left; font-size: 15px; font-weight: 630; }
 .v4-summary-button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .v4-summary-button svg { flex: none; }
-.v4-summary-button small { display: block; color: var(--v4-panel-muted); font-weight: 450; }
+.v4-summary a { text-decoration: underline; text-underline-offset: 2px; }
+.v4-summary-button small, .v4-summary small { display: block; color: var(--v4-panel-muted); font-weight: 450; }
 .v4-current-stats { display: flex; flex-wrap: wrap; gap: 6px 17px; padding-block: 8px 11px; border-top: 1px solid; color: var(--v4-panel-muted); font-size: 13px; }
 .v4-current-stats > span { display: flex; align-items: center; gap: 4px; }
 .v4-current-stats strong { color: var(--v4-panel-text); font-weight: 650; }

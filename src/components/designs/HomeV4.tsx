@@ -656,15 +656,24 @@ export function HomeV4({
               <span>{s.condLabel}</span>
             </div>
           </div>
-          <button type="button" className="v4-summary-button" aria-haspopup="dialog" onClick={(event) => {
-            event.currentTarget.focus();
-            setDetail({ kind: 'summary' });
-          }}>
-            <span>{narrative.headline}{narrative.sub && <small>{narrative.sub}</small>}
-              {!s.severe && warnings.length > 0 && <small>{warnings.length} weather {warnings.length === 1 ? 'alert' : 'alerts'}</small>}
-            </span>
-            <ChevronRight size={18} aria-hidden="true" />
-          </button>
+          {warnings.length > 0 || s.severe ? (
+            <button type="button" className="v4-summary-button" aria-haspopup="dialog" onClick={(event) => {
+              event.currentTarget.focus();
+              setDetail({ kind: 'summary' });
+            }}>
+              <span>{narrative.headline}{narrative.sub && <small>{narrative.sub}</small>}
+                {!s.severe && <small>{warnings.length} weather {warnings.length === 1 ? 'alert' : 'alerts'}</small>}
+              </span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          ) : (
+            // With no alerts there is nothing more to open, so say it all here.
+            <div className="v4-summary">
+              <span>{narrative.headline}{narrative.sub && <small>{narrative.sub}</small>}
+                {alertStatusText && <small>{alertStatusText}{alertLink && <>{' '}<a href={alertLink} target="_blank" rel="noreferrer">Check official alerts</a></>}</small>}
+              </span>
+            </div>
+          )}
           <div className="v4-current-stats" style={{ borderColor: theme.divider }}>
             <span>Humidity <strong>{s.humidity}%</strong></span>
             <span>Wind <WindArrow deg={windDeg} color={theme.fgMuted} size={16} /> <strong>{windText(s.windKmh / 3.6, windSpeedUnit)}</strong></span>
