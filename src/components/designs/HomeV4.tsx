@@ -678,7 +678,7 @@ export function HomeV4({
                 <span className="v4-temp">{fmtTemp(s.tempC, units)}</span>
                 <span className="v4-temp-unit" style={{ color: theme.accentBlue }}>°{units}</span>
               </div>
-              <div className="v4-high-low">High {fmt(s.hiC)} <span aria-hidden="true">·</span> Low {fmt(s.loC)}</div>
+              <div className="v4-high-low">Low {fmt(s.loC)} <span aria-hidden="true">·</span> High {fmt(s.hiC)}</div>
             </div>
             <div className="v4-current-icon">
               {weatherIcon(s.cond, 64, theme.icon)}
@@ -907,7 +907,7 @@ export function HomeV4({
                   <div>
                     <div style={{ fontSize: 16 }}>{detailDay.note || COND_LABEL[detailDay.cond] || detailDay.cond}</div>
                     <div style={{ marginTop: 4, fontSize: 18 }}>
-                      High {fmt(detailDay.hiC)} · Low {fmt(detailDay.loC)}
+                      Low {fmt(detailDay.loC)} · High {fmt(detailDay.hiC)}
                     </div>
                     <div style={{ marginTop: 4, color: 'var(--sky-muted)', fontSize: 14 }}>
                       {detailDay.prob}% chance of precipitation
