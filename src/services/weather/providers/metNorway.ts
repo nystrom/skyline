@@ -14,7 +14,6 @@ import { fetchWithRateLimit } from '../../http';
 import { startOfZonedDay } from '../dateUtils';
 import { buildForecast } from '../forecastNormalize';
 import { getMoonriseMoonset } from '../moonUtils';
-import { getSunTimes } from '../sunUtils';
 import type { WeatherProviderAdapter } from '../providerTypes';
 import type { ProviderRawBundle, RawHourlySlot, StandardDailyPoint, WeatherLocationInput } from '../sharedTypes';
 import { WeatherKind, weatherKindToDesc, weatherKindToIcon } from '../weatherKind';
@@ -118,10 +117,9 @@ export function parseMetNorwayForecast(
     const wettest = slots.reduce((best, slot) => (slot.precipAccum ?? 0) > (best.precipAccum ?? 0) ? slot : best);
     const { kind } = (wettest.precipAccum ?? 0) > 0 ? wettest : midday;
     const probabilities = slots.flatMap(({ precipProb }) => precipProb === null ? [] : [precipProb]);
-    const { sunrise, sunset } = getSunTimes(new Date(noon), lat, lon);
     const { moonriseTime, moonsetTime } = getMoonriseMoonset(date, lat, lon);
     return {
-      date, sunrise, sunset, moonrise: moonriseTime, moonset: moonsetTime,
+      date, moonrise: moonriseTime, moonset: moonsetTime,
       tempMin: Math.min(...slots.map((slot) => slot.temp)),
       tempMax: Math.max(...slots.map((slot) => slot.temp)),
       kind, description: weatherKindToDesc(kind), iconName: weatherKindToIcon(kind, true),
@@ -139,7 +137,7 @@ export function parseMetNorwayForecast(
       temp: current.temp, feelsLike: current.temp, kind: current.kind, description: weatherKindToDesc(current.kind),
       iconName: current.iconName, humidity: current.humidity ?? 60, windSpeed: current.windSpeed ?? 0,
       windDeg: current.windDeg ?? 0, precipProb: current.precipProb ?? 0, precipAccum: current.precipAccum ?? 0,
-      sunriseTime: day.sunrise, sunsetTime: day.sunset, moonriseTime: day.moonrise, moonsetTime: day.moonset,
+      moonriseTime: day.moonrise, moonsetTime: day.moonset,
     },
   };
 }

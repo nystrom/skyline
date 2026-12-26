@@ -20,7 +20,6 @@ function parseNWSWindDeg(dir: string): number {
 
 import { nwsUrlToKind, weatherKindToIcon } from '../weatherKind';
 import { getMoonriseMoonset } from '../moonUtils';
-import { getSunTimes } from '../sunUtils';
 
 function mapNWSIconToLucide(iconUrl: string, isDay = true): string {
   return weatherKindToIcon(nwsUrlToKind(iconUrl), isDay);
@@ -85,7 +84,6 @@ async function fetchNWSRawBundle(location: WeatherLocationInput, signal?: AbortS
     const next = dailyPeriods[i + 1];
     const minTemp = next && !next.isDaytime ? (next.temperature as number) : (p.temperature as number);
     const pop = p.probabilityOfPrecipitation as { value?: number } | undefined;
-    const { sunrise: sunriseVal, sunset: sunsetVal } = getSunTimes(d, lat, lon);
     const { moonriseTime: moonriseVal, moonsetTime: moonsetVal } = getMoonriseMoonset(d, lat, lon, i);
 
     dailyPoints.push({
@@ -99,15 +97,12 @@ async function fetchNWSRawBundle(location: WeatherLocationInput, signal?: AbortS
       precipAccum: 0,
       windSpeed: (parseFloat(p.windSpeed as string) || 0) / 3.6,
       windDeg: parseNWSWindDeg((p.windDirection as string) ?? ''),
-      sunrise: sunriseVal,
-      sunset: sunsetVal,
       moonrise: moonriseVal,
       moonset: moonsetVal,
     });
   }
 
   const currentPeriod = hourlyPeriods[0];
-  const today = getSunTimes(new Date(), lat, lon);
   const curPop = currentPeriod.probabilityOfPrecipitation as { value?: number } | undefined;
   const curHumidity = currentPeriod.relativeHumidity as { value?: number } | undefined;
   const { moonriseTime: curMoonrise, moonsetTime: curMoonset } = getMoonriseMoonset(new Date(), lat, lon, 0);
@@ -130,8 +125,6 @@ async function fetchNWSRawBundle(location: WeatherLocationInput, signal?: AbortS
       precipProb: curPop?.value || 0,
       precipAccum: 0,
       feelsLike: Math.round(currentPeriod.temperature as number),
-      sunriseTime: today.sunrise,
-      sunsetTime: today.sunset,
       moonriseTime: curMoonrise,
       moonsetTime: curMoonset,
     },

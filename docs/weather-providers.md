@@ -22,7 +22,7 @@ For these countries, Auto also requests **Open-Meteo Best Match** for missing ho
 
 ## Last-resort fallback
 
-Most keyless sources above are served by Open-Meteo, so an Open-Meteo outage or its daily request limit takes them all out together. When every provider in the chain fails, Skyline asks [MET Norway Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation) directly (global, keyless, [CC BY 4.0](https://api.met.no/doc/License)). It gives hourly steps for about two and a half days, then six-hourly steps to about nine days. It returns no time zone: Skyline uses the device's zone for nearby places and a longitude-based offset for distant ones. It can also be selected in Settings. NWS sunrise and sunset are calculated on the device with SunCalc.
+Most keyless sources above are served by Open-Meteo, so an Open-Meteo outage or its daily request limit takes them all out together. When every provider in the chain fails, Skyline asks [MET Norway Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation) directly (global, keyless, [CC BY 4.0](https://api.met.no/doc/License)). It gives hourly steps for about two and a half days, then six-hourly steps to about nine days. It returns no time zone: Skyline uses the device's zone for nearby places and a longitude-based offset for distant ones. It can also be selected in Settings. Sunrise and sunset are calculated on the device for every provider with the NOAA solar equations, and tested against MET Norway's Sunrise API (`npm run test:sun`).
 
 ## Weather alerts
 

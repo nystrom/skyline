@@ -38,13 +38,17 @@ export interface StandardDailyPoint extends ForecastProvenance {
   precipAccum: number;
   windSpeed: number;
   windDeg: number;
-  sunrise: Date;
-  sunset: Date;
   moonrise?: Date;
   moonset?: Date;
   /** Set when peak time is known from observed hourly data; omit timeline peak event when null. */
   peakTempTime?: Date | null;
 }
+
+/** A day with the sun times that buildForecast calculates. */
+export type DatedDailyPoint = StandardDailyPoint & { sunrise: Date; sunset: Date };
+
+/** Current conditions as providers report them, without sun times. */
+export type ProviderCurrent = Omit<WeatherData['current'], 'sunriseTime' | 'sunsetTime'>;
 
 /** Raw hourly slot from a provider before gap-filling. */
 export interface RawHourlySlot extends ForecastProvenance {
@@ -78,7 +82,7 @@ export interface ProviderRawBundle {
   rawHourly: RawHourlySlot[];
   dailyPoints: StandardDailyPoint[];
   currentTemp: number;
-  current: WeatherData['current'];
+  current: ProviderCurrent;
   timeZone?: string;
   timeZoneOffsetMinutes?: number;
   warnings?: WeatherWarning[];
@@ -87,7 +91,7 @@ export interface ProviderRawBundle {
 export interface ForecastBuildInput {
   location: WeatherLocationInput;
   currentTemp: number;
-  current: WeatherData['current'];
+  current: ProviderCurrent;
   rawHourly: RawHourlySlot[];
   dailyPoints: StandardDailyPoint[];
   timeZone?: string;

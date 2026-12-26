@@ -4,7 +4,7 @@
  */
 
 import type { DailyForecast, WeatherData, WeatherTimelineEvent } from '../../types';
-import type { StandardDailyPoint, StandardHourlyPoint } from './sharedTypes';
+import type { DatedDailyPoint, StandardHourlyPoint } from './sharedTypes';
 import {
   formatDateLongAtLocation,
   formatDayKeyAtLocation,
@@ -17,7 +17,7 @@ import { coalesceNumber } from './numbers';
 export function assembleTimelineAndForecasts(
   currentTemp: number,
   hourlyPoints: StandardHourlyPoint[],
-  dailyPoints: StandardDailyPoint[],
+  dailyPoints: DatedDailyPoint[],
   timeZone?: string,
   timeZoneOffsetMinutes?: number,
   currentConditions?: WeatherData['current'],

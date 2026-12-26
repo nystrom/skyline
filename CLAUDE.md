@@ -7,11 +7,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 npm run dev      # Start dev server on port 3000
 npm run build    # Production build (vite build)
-npm run lint     # Type-check only (tsc --noEmit); no test runner configured
+npm run lint     # Type-check only (tsc --noEmit)
+npm test         # Node test runner via tsx; offline
+npm run test:sun:live  # Compare sunrise/sunset with MET Norway's API (needs network)
 npm run clean    # Remove dist/ and server.js
 ```
 
-No test suite exists. `npm run lint` is the only automated check.
+Tests live in `tests/` and beside components (`*.test.ts`). Run `npm run lint` and `npm test` before finishing a change.
 
 ## Environment
 

@@ -10,6 +10,7 @@ import {
   TARGET_FORECAST_DAYS,
 } from './forecastConstants';
 import { coalesceNumber } from './numbers';
+import { getSunTimes } from './sunUtils';
 import {
   hourKey,
   interpolateAngleDeg,
@@ -449,13 +450,23 @@ export function buildForecast(input: ForecastBuildInput): ForecastBuildResult {
     }
   }
 
+  const { lat, lon, label, country } = input.location;
+  const sunTimesFor = (date: Date) => {
+    const midnight = startOfZonedDay(date, input.timeZone, input.timeZoneOffsetMinutes);
+    return getSunTimes(new Date(midnight.getTime() + 12 * 3600_000), lat, lon);
+  };
+  const datedDaily = daily.map((day) => ({ ...day, ...sunTimesFor(day.date) }));
+
   const now = new Date();
+  const today = sunTimesFor(now);
   const warnings = input.warnings || [];
 
   const currentKind = input.current.kind ?? hourly[0]?.kind ?? input.rawHourly[0]?.kind ?? WeatherKind.Unknown;
   const currentWarnings = warnings.filter((w) => w.starts <= now && now < w.ends);
   const currentWithWarnings = {
     ...input.current,
+    sunriseTime: today.sunrise,
+    sunsetTime: today.sunset,
     kind: currentKind,
     description: getNormalizedDescription(currentKind, input.current.precipProb ?? 0),
     warnings: currentWarnings.length > 0 ? currentWarnings : undefined,
@@ -484,7 +495,6 @@ export function buildForecast(input: ForecastBuildInput): ForecastBuildResult {
     };
   });
 
-  const { lat, lon, label, country } = input.location;
   const cityName = label.split(',')[0].trim();
 
   const data: WeatherData = {
@@ -498,7 +508,7 @@ export function buildForecast(input: ForecastBuildInput): ForecastBuildResult {
     daily: assembleTimelineAndForecasts(
       input.currentTemp,
       hourlyWithWarnings,
-      daily,
+      datedDaily,
       input.timeZone,
       input.timeZoneOffsetMinutes,
       currentWithWarnings,

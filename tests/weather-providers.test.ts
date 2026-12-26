@@ -187,3 +187,21 @@ test('hourly rows survive a forecast that crosses New Year', async (t) => {
     assert.ok(day.timelineEvents.some((event) => event.type === 'hourly_status'), day.shortDate);
   }
 });
+
+test('sunrise and sunset are calculated from the date and place', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 26, 12) });
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = new URL(input);
+    if (url.hostname !== 'api.open-meteo.com') return new Response(null, { status: 404 });
+    assert.doesNotMatch(url.searchParams.get('daily') ?? '', /sunrise|sunset/);
+    return Response.json(forecast(5, 8, 30));
+  });
+
+  const { data } = await fetchWeatherForLocation(alba, settings, undefined, true);
+  // Late December in Alba: sunrise about 07:00 UTC, sunset about 15:50 UTC.
+  assert.equal(data.current.sunriseTime.getUTCHours(), 7);
+  assert.equal(data.current.sunsetTime.getUTCHours(), 15);
+  for (const day of data.daily) {
+    assert.ok(day.timelineEvents.some((event) => event.type === 'sunrise'));
+  }
+});
