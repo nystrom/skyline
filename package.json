@@ -9,6 +9,10 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts src/components/designs/*.test.ts",
+    "test:sun": "tsx --test tests/sun-times.test.ts",
+    "test:sun:live": "SUN_API=live tsx --test tests/sun-times.test.ts",
+    "test:sun:record": "SUN_API=record tsx --test tests/sun-times.test.ts",
     "train:swiss": "julia --project=spike/SwissForecast spike/SwissForecast/fit.jl",
     "deploy": "./deploy.sh"
   },
