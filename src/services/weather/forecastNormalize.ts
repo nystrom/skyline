@@ -163,6 +163,8 @@ function rawSlotToStandard(slot: RawHourlySlot, interpolated: boolean): Standard
     precipAccum: coalesceNumber(slot.precipAccum),
     humidity: coalesceNumber(slot.humidity, 60),
     interpolated,
+    provider: slot.provider,
+    precipProbProvider: slot.precipProbProvider,
   };
 }
 
@@ -290,6 +292,9 @@ export function interpolateHourlyGrid(
       precipAccum: 0,
       humidity: coalesceNumber(skySource?.humidity, 60),
       interpolated: true,
+      // A filled gap is credited to the hour it was copied from.
+      provider: skySource?.provider,
+      precipProbProvider: skySource?.precipProbProvider,
     });
   }
 

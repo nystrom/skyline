@@ -91,7 +91,8 @@ export default function App({ dataLayer }: AppProps) {
           <div key={weatherLocation?.id}>
             <DesignView weatherData={weatherData} settings={settings} design="v4"
               colorScheme={colorScheme} currentConditionsRef={currentConditionsRef} />
-            <ForecastCredits weather={weatherData} />
+            <ForecastCredits providers={weatherData.forecastProviders ??
+              (weatherData.resolvedProvider && weatherData.resolvedProvider !== 'auto' ? [weatherData.resolvedProvider] : [])} />
           </div>
         ) : (
           <section className="sky-empty-forecast" aria-label="Forecast">

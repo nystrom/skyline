@@ -36,6 +36,8 @@ export interface WeatherTimelineEvent {
   isSpecial?: boolean;    // Custom animations target this
   colorTheme: string;     // Color string (border/bg accents)
   warnings?: WeatherWarning[];
+  /** Providers that supplied this hour's forecast. */
+  sources?: ForecastProvider[];
 }
 
 export interface DailyForecast {
