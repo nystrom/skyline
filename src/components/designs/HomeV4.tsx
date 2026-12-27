@@ -1,5 +1,5 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type Ref } from 'react';
-import { ArrowLeft, ArrowRight, ChevronRight } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type Ref } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { SkyDialog } from '../SkyDialog';
 import { officialAlertsUrl } from '../../services/weather/warningsService';
 import type { WxDayForecast, WxDayPart, WxHour, WxIconType, WxMarker, WxScenario } from './wxTypes';
@@ -522,6 +522,19 @@ export function HomeV4({
   const suppressClick = useRef(false);
   const hours = s.hourly.slice(0, HOURLY_VISIBLE);
   const [dayInView, setDayInView] = useState(() => (hours[0] ? hourDayCaption(hours[0]) : ''));
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let interval = 0;
+    const timeout = window.setTimeout(() => {
+      setNow(new Date());
+      interval = window.setInterval(() => setNow(new Date()), 60_000);
+    }, 60_000 - (Date.now() % 60_000));
+    return () => {
+      window.clearTimeout(timeout);
+      window.clearInterval(interval);
+    };
+  }, []);
+  const nowClock = formatTimeAtLocation(now, clockFormat, { timeZone, offsetMinutes: timeZoneOffsetMinutes });
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -717,13 +730,9 @@ export function HomeV4({
         <div className="v4-hour-card" style={theme.glass}>
           <div className="v4-hour-toolbar">
             <div className="v4-hour-caption">{dayInView || 'Hourly forecast unavailable'}</div>
-            {hours.length > 0 && <div className="v4-hour-controls" aria-label="Hourly navigation" role="group">
+            {hours.length > 0 && <div className="v4-hour-controls">
               <button type="button" className="v4-now-button" aria-disabled={scrollEdges.start} aria-controls={hourlyId}
-                aria-label="Back to now" onClick={() => !scrollEdges.start && scrollHours(0)}>Now</button>
-              <button type="button" aria-label="Earlier hours" aria-disabled={scrollEdges.start} aria-controls={hourlyId}
-                onClick={() => !scrollEdges.start && scrollHours(-1)}><ArrowLeft size={17} aria-hidden="true" /></button>
-              <button type="button" aria-label="Later hours" aria-disabled={scrollEdges.end} aria-controls={hourlyId}
-                onClick={() => !scrollEdges.end && scrollHours(1)}><ArrowRight size={17} aria-hidden="true" /></button>
+                aria-label={`Back to now, ${nowClock}`} onClick={() => !scrollEdges.start && scrollHours(0)}>Now ({nowClock})</button>
             </div>}
           </div>
           {hours.length > 0 && <div id={hourlyId} ref={hoursRef} className="v4-hour-scroll" tabIndex={0}

@@ -332,7 +332,8 @@ html:has(.sky-dialog[open]) { overflow: hidden; }
 .v4-hour-controls button { display: grid; place-items: center; min-width: 35px; min-height: 36px; border-radius: 8px; color: var(--v4-panel-text); background: var(--v4-control); }
 .v4-hour-controls button:hover:not([aria-disabled='true']) { background: color-mix(in srgb, currentColor 22%, transparent); }
 .v4-hour-controls button[aria-disabled='true'] { opacity: 0.5; cursor: default; }
-.v4-now-button { font-size: 12px; font-weight: 700; padding-inline: 7px; }
+.v4-now-button { font-size: 12px; font-weight: 700; padding-inline: 9px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.v4-hour-controls .v4-now-button[aria-disabled='true'] { opacity: 1; }
 .v4-hour-scroll { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; border-radius: 0 0 13px 13px; scrollbar-width: thin; scrollbar-color: var(--v4-control) transparent; }
 .v4-hour-scroll:focus-visible { outline-offset: -2px; }
 .v4-hour-scroll[data-dragging], .v4-hour-scroll[data-dragging] * { cursor: grabbing !important; }
