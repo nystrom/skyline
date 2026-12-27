@@ -24,6 +24,10 @@ For these countries, Auto also requests **Open-Meteo Best Match** for missing ho
 
 Most keyless sources above are served by Open-Meteo, so an Open-Meteo outage or its daily request limit takes them all out together. When every provider in the chain fails, Skyline asks [MET Norway Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation) directly (global, keyless, [CC BY 4.0](https://api.met.no/doc/License)). It gives hourly steps for about two and a half days, then six-hourly steps to about nine days. It returns no time zone: Skyline uses the device's zone for nearby places and a longitude-based offset for distant ones. It can also be selected in Settings. Sunrise and sunset are calculated on the device for every provider with the NOAA solar equations, and tested against MET Norway's Sunrise API (`npm run test:sun`).
 
+## Past hours
+
+Today's earlier hours show only what the app saw at the time. Each live load saves the current conditions for that location in the browser (`sky_timeline_conditions_history`, kept for 27 hours). Hours when the app never loaded are left out of the list; forecast values are not shown in their place.
+
 ## Weather alerts
 
 Alert feeds are checked independently of forecast priority. Skyline keeps active and upcoming warnings from every applicable feed it can read, including a fallback feed when the primary feed is empty or unavailable. Sources include NWS (US), [DWD](https://maps.dwd.de/geoserver/dwd/wfs) (Germany), [ECCC](https://api.weather.gc.ca/collections/weather-alerts) (Canada), [Met Éireann](https://www.met.ie/warningsxml/rss.xml) (Ireland), [IPMA](https://api.ipma.pt/) (Portugal, when the warning district is known), OpenWeather One Call (when configured), and Meteoalarm where its feed permits browser access. Open-Meteo's point forecast API does not supply official warnings; selecting an Open-Meteo-hosted model does not replace the location's official alert feed. If coverage is unavailable or incomplete, Skyline reports that and links to official alerts where possible.

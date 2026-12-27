@@ -40,6 +40,8 @@ export interface WeatherTimelineEvent {
   sources?: ForecastProvider[];
   /** No provider covers this hour; don't present its values as a forecast. */
   missing?: boolean;
+  /** Shows conditions saved on an earlier load rather than a forecast. */
+  recorded?: boolean;
 }
 
 export interface DailyForecast {
