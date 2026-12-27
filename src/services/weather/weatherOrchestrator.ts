@@ -16,8 +16,7 @@ import {
 } from './forecastNormalize';
 import type { ConcreteWeatherProvider } from './providerTypes';
 import { getWeatherProvider } from './providerRegistry';
-import { fetchObservedHours } from './observations';
-import type { ProviderRawBundle, RawHourlySlot, WeatherLocationInput } from './sharedTypes';
+import type { ProviderRawBundle, WeatherLocationInput } from './sharedTypes';
 import { fetchAllWarnings } from './warningsService';
 
 /** Served outside Open-Meteo, so it still works when Open-Meteo is down or over quota. */
@@ -97,16 +96,14 @@ function buildMergedResult(
   primaryId: ConcreteWeatherProvider,
   location: WeatherLocationInput,
   ordered: { id: ConcreteWeatherProvider; bundle: ProviderRawBundle }[],
-  consolidatedWarnings?: WeatherWarning[],
-  observed: RawHourlySlot[] = [],
+  consolidatedWarnings?: WeatherWarning[]
 ): WeatherFetchResult {
   const primaryBundle = ordered[0].bundle;
   const now = Date.now();
   const currentEntry = ordered.find(({ bundle }) => !bundle.currentValidAt || bundle.currentValidAt.getTime() <= now)
     ?? ordered[0];
-  // Measurements come first, so they replace forecast values for past hours.
-  const mergedHourly = mergeRawHourlyLayers([observed, ...ordered.map(({ id, bundle }) =>
-    bundle.rawHourly.map((slot) => ({ ...slot, provider: id })))]);
+  const mergedHourly = mergeRawHourlyLayers(ordered.map(({ id, bundle }) =>
+    bundle.rawHourly.map((slot) => ({ ...slot, provider: id }))));
   const mergedDaily = mergeDailyLayers(
     ordered.map(({ id, bundle }) => bundle.dailyPoints.map((day) => ({ ...day, provider: id }))),
     primaryBundle.timeZone,
@@ -140,8 +137,7 @@ function buildMergedResult(
   }
   const forecastProviders = ordered.filter(({ id }) => contributors.has(id)).map(({ id }) => id);
   const supporting = ordered.flatMap(({ id, bundle }) => contributors.has(id) ? bundle.supportingProviders ?? [] : []);
-  const measured = observed.flatMap(({ provider }) => provider && contributors.has(provider) ? [provider] : []);
-  data.forecastProviders = [...new Set([...forecastProviders, ...supporting, ...measured])];
+  data.forecastProviders = [...new Set([...forecastProviders, ...supporting])];
   data.resolvedProvider = primaryId;
   return {
     data,
@@ -175,12 +171,11 @@ export async function fetchWeatherForLocation(
 
   const promise = (async (): Promise<WeatherFetchResult> => {
     const locInput = toLocationInput(location);
-    const [settled, alerts, observed] = await Promise.all([
+    const [settled, alerts] = await Promise.all([
       Promise.allSettled(
         chain.map((providerId) => fetchRawFromProvider(providerId, location, settings, signal))
       ),
       fetchAllWarnings(locInput, settings, signal),
-      fetchObservedHours(locInput, signal),
     ]);
 
     signal?.throwIfAborted();
@@ -220,7 +215,7 @@ export async function fetchWeatherForLocation(
       ...successful.filter((entry) => entry.id !== resolvedPrimaryId),
     ];
 
-    const result = buildMergedResult(resolvedPrimaryId, locInput, ordered, alerts.warnings, observed);
+    const result = buildMergedResult(resolvedPrimaryId, locInput, ordered, alerts.warnings);
     result.data.alertStatus = alerts.status;
     result.data.alerts = alerts.warnings;
 

@@ -8,6 +8,7 @@ import {
   formatLocationLabel,
   SAVED_LOCATIONS_V2_KEY,
 } from '../utils/savedLocation';
+import { applyConditionsHistory } from './conditionsHistory';
 
 const ACTIVE_LOCATION_KEY = 'sky_timeline_active_location';
 const THEME_KEY = 'sky_timeline_theme';
@@ -238,7 +239,7 @@ export function createWeatherDataLayer(options: WeatherDataLayerOptions = {}): W
         }
         emit({
           settings: nextSettings,
-          weatherData: result.data,
+          weatherData: applyConditionsHistory(storage, location, result.data, result.source === 'live'),
           weatherLocation: location,
           dataSource: result.source,
           fetchWarnings: result.warnings,

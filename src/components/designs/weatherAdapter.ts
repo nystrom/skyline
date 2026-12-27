@@ -298,6 +298,7 @@ function hourlyFromEvents(
       intensity: intensityLabel(mm),
       sources: e.sources ?? [],
       missing: e.missing,
+      recorded: e.recorded,
     };
   });
 }

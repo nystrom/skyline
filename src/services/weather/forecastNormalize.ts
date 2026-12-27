@@ -48,14 +48,9 @@ export function mergeRawHourlyLayers(layers: RawHourlySlot[][]): RawHourlySlot[]
       if (!isObservedSlot(slot)) continue;
       const key = hourKey(slot.time);
       const fallback = observed.get(key);
-      let merged = slot.precipProb == null && fallback?.precipProb != null
+      observed.set(key, slot.precipProb == null && fallback?.precipProb != null
         ? { ...slot, precipProb: fallback.precipProb, precipProbProvider: fallback.precipProbProvider ?? fallback.provider }
-        : slot;
-      // A report without wind must not read as calm.
-      if (merged.windSpeed == null && fallback?.windSpeed != null) {
-        merged = { ...merged, windSpeed: fallback.windSpeed, windDeg: fallback.windDeg };
-      }
-      observed.set(key, merged);
+        : slot);
     }
   }
 
@@ -298,8 +293,7 @@ export function interpolateHourlyGrid(
       precipAccum: 0,
       humidity: coalesceNumber(skySource?.humidity, 60),
       interpolated: true,
-      // A past hour nobody reported stays blank; only future gaps are filled.
-      missing: !prev || t + 3600_000 <= Date.now(),
+      missing: !prev,
       // A filled gap is credited to the hour it was copied from.
       provider: skySource?.provider,
       precipProbProvider: skySource?.precipProbProvider,

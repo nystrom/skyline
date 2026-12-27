@@ -26,7 +26,7 @@ Most keyless sources above are served by Open-Meteo, so an Open-Meteo outage or 
 
 ## Past hours
 
-Today's earlier hours show measurements where a nearby station has them: National Weather Service stations in the US, and airport weather reports (METAR) from the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/ASOS/) elsewhere, using a station within 75 km. They replace forecast values. Without a reading, the forecast provider's figure for that hour is used; with neither, the row shows "—". Canada needs the province to be known, and countries the Mesonet does not list this way (such as New Zealand) get no measurements.
+Today's earlier hours show only what the app saw at the time. Each live load saves the current conditions for that location in the browser (`sky_timeline_conditions_history`, kept for 27 hours). Hours when the app never loaded are left out of the list; forecast values are not shown in their place.
 
 ## Weather alerts
 

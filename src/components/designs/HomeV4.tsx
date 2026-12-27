@@ -657,7 +657,9 @@ export function HomeV4({
   const isToday = detailDay != null && detailDay.key === today?.key;
   // Today's view also points to alerts that start on a later day, so none go unseen.
   const laterAlerts = isToday ? warnings.filter((w) => dayKey(w.starts) > detailDay.key) : [];
-  const currentHourAt = isToday ? detailDay.hours.find((hour) => hour.at + 3_600_000 > nowMs)?.at : undefined;
+  // A past hour appears only if its conditions were saved at the time.
+  const dayHours = detailDay?.hours.filter((hour) => hour.recorded || (!hour.missing && hour.at + 3_600_000 > nowMs)) ?? [];
+  const currentHourAt = isToday ? dayHours.find((hour) => hour.at + 3_600_000 > nowMs)?.at : undefined;
   const alertText = (w: WeatherWarning) => (
     <>
       <div style={{ fontSize: 15, fontWeight: 650 }}>{w.event}</div>
@@ -919,18 +921,10 @@ export function HomeV4({
                   </div>
                 </div>
                 <h3>Hourly forecast</h3>
-                {detailDay.hours.length > 0 ? (
+                {dayHours.length > 0 ? (
                   <>
                   <ul ref={dayHoursRef} className={`v4-day-hours${isToday ? ' is-today' : ''}`} aria-label={`Hourly forecast for ${detailDay.dateLabel}`}>
-                    {detailDay.hours.map((hour) => hour.missing ? (
-                      <li key={hour.at} className="is-missing" aria-label={`${hour.label}: no data`}>
-                        <time>{hour.label}</time>
-                        <span>—</span>
-                        <span />
-                        <span />
-                        <strong>—</strong>
-                      </li>
-                    ) : (
+                    {dayHours.map((hour) => (
                       <li key={hour.at} aria-current={hour.at === currentHourAt ? 'time' : undefined} aria-label={`${hour.label}: ${COND_LABEL[hour.cond] ?? hour.cond}, ${fmt(hour.t)}, ${hour.prob}% chance of precipitation, wind ${windText(hour.windMs, windSpeedUnit)}`}>
                         <time>{hour.label}</time>
                         <span className="v4-day-hour-condition">
@@ -948,7 +942,7 @@ export function HomeV4({
                       </li>
                     ))}
                   </ul>
-                  <ForecastCredits providers={sourcesOf(detailDay.hours)} label={`Data sources for ${detailDay.dateLabel}`} />
+                  <ForecastCredits providers={sourcesOf(dayHours)} label={`Data sources for ${detailDay.dateLabel}`} />
                   </>
                 ) : (
                   <p className="v4-day-hours-empty">Hourly forecast unavailable for this day.</p>

@@ -40,6 +40,8 @@ export interface WeatherTimelineEvent {
   sources?: ForecastProvider[];
   /** No provider covers this hour; don't present its values as a forecast. */
   missing?: boolean;
+  /** Shows conditions saved on an earlier load rather than a forecast. */
+  recorded?: boolean;
 }
 
 export interface DailyForecast {
@@ -99,7 +101,7 @@ export interface WeatherData {
 
 export type ForecastProvider = 'openweather' | 'meteoswiss' | 'italiameteo' | 'nws' | 'arpae'
   | 'meteofrance' | 'dwd' | 'ukmetoffice' | 'eccc' | 'jma' | 'metnorway' | 'ecmwf' | 'noaahrrr'
-  | 'meteireann' | 'geosphere' | 'dwdeurope' | 'knmi' | 'yr' | 'metar';
+  | 'meteireann' | 'geosphere' | 'dwdeurope' | 'knmi' | 'yr';
 export type WeatherProvider = 'auto' | ForecastProvider;
 
 export interface SavedLocation {

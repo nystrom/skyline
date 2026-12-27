@@ -37,6 +37,8 @@ export interface WxHour {
   sources: ForecastProvider[];
   /** No data for this hour; show a dash. */
   missing?: boolean;
+  /** Shows conditions saved in the browser. */
+  recorded?: boolean;
 }
 
 export type WxDayPart = 'morning' | 'afternoon' | 'night';
